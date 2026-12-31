@@ -41,6 +41,12 @@
       created it with Captiva, and keeps the creation date. The dashboard
       counts only accounts marked "Created with Captiva", in the month of
       that date.
+    - "Create Content" loads a résumé (upload .txt/.md/.docx, paste text, or
+      fill a short form) and drafts LinkedIn content, résumé summary and bullet
+      fixes, an updated résumé in the WD résumé template, job-platform content,
+      STAR story drafts and a portfolio HTML page.
+    - "Dashboard" has a learner summary for the selected learner: preview it,
+      download it as HTML, or print / save as PDF to share with the learner.
     - Sample data is loaded the first time the app runs so you can try every
       tab immediately. Export JSON first, then clear your browser's site data
       (or use the Reset button on the Dashboard) to start with a blank app.
@@ -192,6 +198,7 @@
   .metric .lab{font-size:11.5px; color:var(--muted); letter-spacing:.03em; text-transform:uppercase; margin-top:4px}
   .metric .sub{font-size:11px; color:var(--muted); margin-top:4px}
 
+  .summary-frame{width:100%; height:780px; border:1px solid var(--line); border-radius:8px; background:#fff; margin-top:12px; display:block}
   /* ---------- readme ---------- */
   details.readme{background:#EAF1F7; border:1px solid #C9DCE8; border-radius:var(--radius); padding:10px 14px; margin-bottom:16px}
   details.readme summary{cursor:pointer; font-weight:700; color:var(--navy); font-size:13px}
@@ -268,6 +275,7 @@
   var TABS = [
     { id: 'intake',    label: 'Intake' },
     { id: 'resume',    label: 'Resume Tailoring' },
+    { id: 'create',    label: 'Create Content' },
     { id: 'linkedin',  label: 'LinkedIn' },
     { id: 'platforms', label: 'Platforms' },
     { id: 'interview', label: 'Interview Prep' },
@@ -390,7 +398,8 @@
     month: currentMonthKey(),
     editingSessionId: null,
     editingStoryId: null,
-    editingPortfolioId: null
+    editingPortfolioId: null,
+    dashLearnerId: null
   };
 
   var resumeDrafts = {}; // per-learner in-memory draft for the Resume Tailoring tab
@@ -430,6 +439,8 @@
       starStories: [],
       portfolios: [],
       resumeSessions: [],
+      resumeSource: { text: '', targetRole: '', filename: '', source: '', loadedAt: '' },
+      generated: null,
       sessions: []
     };
   }
@@ -579,6 +590,16 @@
           };
         });
       }
+      // Resume source + generated content (Content Studio)
+      var rsrc = (l.resumeSource && typeof l.resumeSource === 'object') ? l.resumeSource : {};
+      learner.resumeSource = {
+        text: String(rsrc.text || ''),
+        targetRole: String(rsrc.targetRole || ''),
+        filename: String(rsrc.filename || ''),
+        source: String(rsrc.source || ''),
+        loadedAt: rsrc.loadedAt || ''
+      };
+      learner.generated = (l.generated && typeof l.generated === 'object') ? l.generated : null;
       data.learners.push(learner);
     });
     return data;
@@ -705,6 +726,37 @@
     var dPrev = iso(y, m - 1, 15);
 
     var maya = makeLearner('Maya Thompson', 'maya.thompson@example.com');
+    maya.resumeSource = {
+      text: [
+        'MAYA THOMPSON',
+        'Washington, DC | maya.thompson@example.com | (202) 555-0147 | linkedin.com/in/mayathompson',
+        '',
+        'PROFESSIONAL SUMMARY',
+        'Customer-focused IT support professional with 4+ years of helpdesk experience and CompTIA Security+ certification. Skilled in Active Directory, Microsoft 365 and ticketing systems, with a track record of keeping tickets moving and users informed.',
+        '',
+        'SKILLS',
+        'Active Directory, Microsoft 365, Windows 10/11, Ticketing Systems, Network Troubleshooting, PowerShell, Entra ID, Customer Service, MFA, VPN',
+        '',
+        'EXPERIENCE',
+        'IT Support Technician — Brightline Logistics, Washington, DC (2022 - Present)',
+        '- Resolved 30+ helpdesk tickets per week across Windows, Microsoft 365 and VPN issues.',
+        '- Built a PowerShell script that reset MFA devices for new hires, cutting onboarding time by 40%.',
+        '- Trained 25 employees on Microsoft Teams and SharePoint in weekly lunch-and-learn sessions.',
+        'Helpdesk Associate — City Health Network, Washington, DC (2020 - 2022)',
+        '- Documented 60+ troubleshooting steps in a shared knowledge base used by the whole team.',
+        '- Supported 200+ users during a move to Microsoft 365 with zero lost mailboxes.',
+        '',
+        'EDUCATION',
+        'B.S. Information Technology — University of Maryland',
+        '',
+        'CERTIFICATIONS',
+        'CompTIA Security+ (2024), CompTIA Network+ (2023)'
+      ].join('\n'),
+      targetRole: 'IT Support Specialist',
+      filename: 'maya-thompson-resume.txt',
+      source: 'sample',
+      loadedAt: ''
+    };
     maya.linkedinChecklist.profilePhoto = { status: 'Done', notes: '' };
     maya.linkedinChecklist.headline = { status: 'Done', notes: 'Headline now reads "IT Support Specialist | CompTIA Security+ | Helpdesk"' };
     maya.linkedinChecklist.about = { status: 'Done', notes: 'Rewrote about section around helpdesk + cloud labs' };
@@ -928,8 +980,9 @@
       '<ul>' +
       '<li><b>Intake</b> — log a learner\'s pre-session intake and post-session record. Records appear in the table below, where you can edit, delete or export them as CSV.</li>' +
       '<li><b>Resume Tailoring</b> — paste a job posting, extract keywords, work the checklist and save the result to the learner\'s record.</li>' +
+      '<li><b>Create Content</b> — load a résumé (upload, paste or short form) and generate LinkedIn headline and About, résumé summary and bullet fixes, an updated résumé in the WD résumé template, job-platform content, STAR story drafts and a ready portfolio HTML page.</li>' +
       '<li><b>LinkedIn</b>, <b>Platforms</b>, <b>Interview Prep</b>, <b>Portfolio</b> — trackers that save per learner.</li>' +
-      '<li><b>Dashboard</b> — monthly summary counts (pick a month or All time) and backups: JSON, a session-records CSV, and an all-records CSV covering every tab. Sample data is pre-loaded so every tab can be tried right away.</li>' +
+      '<li><b>Dashboard</b> — monthly summary counts (pick a month or All time), a selectable learner summary you can download or print, and backups: JSON, a session-records CSV, and an all-records CSV covering every tab. Sample data is pre-loaded so every tab can be tried right away.</li>' +
       '</ul></details>';
 
     if (editing) {
@@ -2094,6 +2147,22 @@
         '<div class="sub">' + esc(c.sub) + '</div></div>';
     }).join('') + '</div>';
 
+    /* ---- learner summary (selectable) ---- */
+    var dl = dashboardLearner();
+    if (dl) {
+      var dOpts = state.learners.map(function (l) {
+        return '<option value="' + esc(l.id) + '"' + (l.id === dl.id ? ' selected' : '') + '>' + esc(l.name) + '</option>';
+      }).join('');
+      html += '<div class="card" style="margin-top:16px"><div class="spread">' +
+        '<div><h2 style="margin:0">Learner summary</h2>' +
+        '<span class="small muted">The one-page summary for the selected learner — share it with the learner as HTML or PDF.</span></div>' +
+        '<div class="row"><label class="small muted" for="dashLearnerSelect">Learner</label>' +
+        '<select id="dashLearnerSelect" style="width:auto">' + dOpts + '</select>' +
+        '<button type="button" class="btn small" id="dashSummaryDownload">Download summary (.html)</button>' +
+        '<button type="button" class="btn secondary small" id="dashSummaryPrint">Print / Save as PDF</button></div></div>' +
+        '<iframe class="summary-frame" title="Learner summary preview" srcdoc="' + esc(buildLearnerSummaryHtml(dl)) + '"></iframe></div>';
+    }
+
     html += '<div class="card" style="margin-top:16px"><h2>Backup &amp; export</h2>' +
       '<div class="row"><button type="button" class="btn" id="dashExportJson">Export all data (JSON)</button>' +
       '<button type="button" class="btn secondary" id="dashExportCsv">Export CSV — session records</button>' +
@@ -2115,6 +2184,23 @@
     var e2 = $('#dashExportCsv'); if (e2) e2.addEventListener('click', exportSessionsCSV);
     var e2b = $('#dashExportCsvAll'); if (e2b) e2b.addEventListener('click', exportFullCSV);
     var e3 = $('#dashImportJson'); if (e3) e3.addEventListener('click', function () { $('#fileImport').click(); });
+    var ds = $('#dashLearnerSelect');
+    if (ds) ds.addEventListener('change', function () {
+      ui.dashLearnerId = ds.value;
+      renderApp();
+    });
+    var dsd = $('#dashSummaryDownload');
+    if (dsd) dsd.addEventListener('click', function () {
+      var dl2 = dashboardLearner();
+      if (!dl2) return;
+      downloadFile('Learner Summary - ' + dl2.name + '.html', buildLearnerSummaryHtml(dl2), 'text/html;charset=utf-8');
+      toast('Learner summary downloaded');
+    });
+    var dsp = $('#dashSummaryPrint');
+    if (dsp) dsp.addEventListener('click', function () {
+      var dl3 = dashboardLearner();
+      if (dl3) printLearnerSummary(dl3);
+    });
     var reset = $('#dashResetSample');
     if (reset) reset.addEventListener('click', function () {
       if (!window.confirm('Replace all current data with the sample data? Export JSON first if you want to keep your records.')) return;
@@ -2377,6 +2463,1418 @@
   }
 
   /* =====================================================================
+     CONTENT STUDIO — résumé parsing, generated content, summary document
+     ===================================================================== */
+
+  var TITLE_WORDS = /(engineer|developer|analyst|manager|specialist|technician|administrator|coordinator|assistant|associate|director|consultant|designer|accountant|nurse|teacher|intern|supervisor|lead|officer|representative|clerk|architect|scientist|helpdesk|tester|writer|editor|marketer|recruiter|paralegal)/i;
+
+  var SKILL_DICTIONARY = [
+    'Active Directory', 'Microsoft 365', 'Microsoft Teams', 'SharePoint', 'Excel', 'Word', 'PowerPoint', 'Outlook',
+    'Windows', 'Windows Server', 'Linux', 'macOS', 'SQL', 'MySQL', 'PostgreSQL', 'Python', 'Java', 'JavaScript',
+    'TypeScript', 'HTML', 'CSS', 'React', 'Node.js', 'PowerShell', 'Bash', 'AWS', 'Azure', 'Entra ID', 'Google Cloud',
+    'Docker', 'Kubernetes', 'Terraform', 'Git', 'GitHub', 'Jenkins', 'Splunk', 'ServiceNow', 'Jira', 'Confluence',
+    'Power BI', 'Tableau', 'Salesforce', 'HubSpot', 'NIST', 'CMMC', 'ISO 27001', 'ISO/IEC 27002', 'HIPAA', 'PCI-DSS',
+    'SIEM', 'Firewall', 'Networking', 'TCP/IP', 'DNS', 'DHCP', 'VPN', 'MFA', 'Ticketing Systems', 'Service Desk',
+    'Customer Service', 'Troubleshooting', 'Risk Assessment', 'Compliance', 'Incident Response', 'Vulnerability Management',
+    'Penetration Testing', 'Wireshark', 'Nessus', 'Nmap', 'OpenVAS', 'CyberArk', 'Endpoint Protection', 'Access Control',
+    'Auditing', 'Internal Controls', 'Project Management', 'Agile', 'Scrum', 'Data Analysis', 'Reporting'
+  ];
+
+  function normSpace(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+
+  function sentence(s) {
+    s = normSpace(s);
+    if (!s) return '';
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (!/[.!?]$/.test(s)) s += '.';
+    return s;
+  }
+
+  function listJoin(arr) {
+    arr = (arr || []).filter(Boolean);
+    if (!arr.length) return '';
+    if (arr.length === 1) return arr[0];
+    if (arr.length === 2) return arr[0] + ' and ' + arr[1];
+    return arr.slice(0, -1).join(', ') + ', and ' + arr[arr.length - 1];
+  }
+
+  function titleCaseName(s) {
+    var out = String(s || '').toLowerCase();
+    out = out.replace(/(^|[\s\-])([a-z])/g, function (m, p, c) { return p + c.toUpperCase(); });
+    out = out.replace(/(['\u2019])([a-z])/g, function (m, p, c) { return p + c.toUpperCase(); });
+    out = out.replace(/\bmc([a-z])/g, function (m, c) { return 'Mc' + c.toUpperCase(); });
+    return out;
+  }
+
+  function slugifyText(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40);
+  }
+
+  function emptyResumeSource() {
+    return { text: '', targetRole: '', filename: '', source: '', loadedAt: '' };
+  }
+
+  function isSectionHeading(line) {
+    var t = String(line || '').trim();
+    if (!t || t.length > 48) return false;
+    if (t.indexOf('@') >= 0) return false;
+    if (/\d{4}/.test(t)) return false;
+    var letters = t.replace(/[^A-Za-z]/g, '');
+    if (letters.length < 3) return false;
+    if (t !== t.toUpperCase()) return false;
+    var words = t.split(/\s+/).filter(function (w) { return w.replace(/[^A-Za-z]/g, '').length; });
+    if (words.length > 5) return false;
+    return true;
+  }
+
+  function sectionKind(heading) {
+    var h = String(heading || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/summary|profile|objective|about/.test(h)) return 'summary';
+    if (/experience|employment|work history|career history|background/.test(h)) return 'experience';
+    if (/education|academic/.test(h)) return 'education';
+    if (/skill|competenc|expertise|technolog|tools/.test(h)) return 'skills';
+    if (/certif|licens|credential/.test(h)) return 'certs';
+    if (/project|portfolio/.test(h)) return 'projects';
+    if (/award|volunteer|language|interest|reference/.test(h)) return 'other';
+    return null;
+  }
+
+  /* Parse résumé text into a plain profile object using simple, transparent rules.
+     Everything stays editable by the user, so rough edges are fixable in place. */
+  function parseResume(text) {
+    var raw = String(text || '').replace(/\r/g, '');
+    var lines = raw.split('\n').map(function (s) { return s.replace(/[\t\u00a0]+/g, ' ').trim(); });
+    var nonEmpty = lines.filter(function (s) { return s; });
+
+    var profile = {
+      name: '', email: '', phone: '', linkedin: '', location: '',
+      titles: [], skills: [], bullets: [], jobs: [], education: [], certs: [],
+      projects: [], years: 0, summary: '', github: ''
+    };
+
+    var joined = nonEmpty.join('\n');
+    var mEmail = joined.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    if (mEmail) profile.email = mEmail[0];
+    var mPhone = joined.match(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/);
+    if (mPhone) profile.phone = mPhone[0].trim();
+    var mLi = joined.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+\/?/i);
+    if (mLi) profile.linkedin = mLi[0];
+
+    // Name: first line in the top block that looks like a person's name
+    var nameIdx = -1;
+    for (var i = 0; i < Math.min(nonEmpty.length, 6); i++) {
+      var cand = nonEmpty[i].split(/[|•·]/)[0].trim();
+      var words = cand.split(/\s+/);
+      if (cand.length < 3 || cand.length > 46) continue;
+      if (/[@\d\/:]/.test(cand)) continue;
+      if (/^(resume|curriculum vitae|cv)$/i.test(cand)) continue;
+      if (words.length < 1 || words.length > 4) continue;
+      if (!/^[A-Za-z][A-Za-z.'\-]+(\s+[A-Za-z][A-Za-z.'\-]+){0,3}$/.test(cand)) continue;
+      if (sectionKind(cand)) continue;
+      profile.name = titleCaseName(cand);
+      nameIdx = i;
+      break;
+    }
+    if (!profile.name && profile.email) {
+      profile.name = titleCaseName(profile.email.split('@')[0].replace(/[._\-]+/g, ' ').replace(/\d+/g, '').trim() || 'Learner');
+    }
+
+    // Location from the header lines (split on | and look for City, ST)
+    var headerLines = nonEmpty.slice(0, Math.max(3, nameIdx + 2));
+    for (var h = 0; h < headerLines.length && !profile.location; h++) {
+      var parts = headerLines[h].split(/[|•·]/);
+      for (var q = 0; q < parts.length; q++) {
+        var pt = parts[q].trim();
+        if (/^[A-Z][A-Za-z.'\- ]+,\s*[A-Z]{2}(\s+\d{5})?$/.test(pt)) { profile.location = pt; break; }
+      }
+    }
+
+    // Split into sections by heading lines
+    var sec = { summary: [], experience: [], education: [], skills: [], certs: [], projects: [], other: [] };
+    var current = 'header';
+    for (var j = 0; j < lines.length; j++) {
+      var line = lines[j];
+      if (!line) continue;
+      if (isSectionHeading(line)) {
+        var kind = sectionKind(line);
+        if (kind) { current = kind; continue; }
+      }
+      if (current === 'header') continue;
+      if (sec[current]) sec[current].push(line);
+    }
+    var anySection = sec.summary.length + sec.experience.length + sec.education.length + sec.skills.length + sec.certs.length + sec.projects.length;
+    if (!anySection) sec.experience = nonEmpty.slice(nameIdx + 1);
+
+    profile.summary = normSpace(sec.summary.join(' '));
+
+    // Skills from the skills section, topped up by a keyword scan of the whole résumé
+    var rawSkills = sec.skills.join(', ').split(/[,;|•·\n]/).map(function (s) {
+      return s.replace(/^[\s\-*•▪–]+/, '').trim();
+    }).filter(function (s) { return s && s.length <= 40 && s.split(/\s+/).length <= 5; });
+    var seen = {};
+    var skills = [];
+    rawSkills.forEach(function (s) {
+      var k = s.toLowerCase();
+      if (!seen[k]) { seen[k] = true; skills.push(s); }
+    });
+    if (skills.length < 4) {
+      var hay = raw.toLowerCase();
+      SKILL_DICTIONARY.forEach(function (kw) {
+        var k = kw.toLowerCase();
+        if (!seen[k] && hay.indexOf(k) >= 0) { seen[k] = true; skills.push(kw); }
+      });
+    }
+    profile.skills = skills.slice(0, 24);
+
+    // Experience lines → bullets and job titles
+    var bullets = [];
+    var titles = [];
+    sec.experience.forEach(function (rawLine) {
+      var isBullet = /^\s*([-*•·▪–]|\d+[.)])\s+/.test(rawLine);
+      var txt = rawLine.replace(/^\s*([-*•·▪–]|\d+[.)])\s+/, '').trim();
+      if (isBullet) {
+        if (txt.length > 12) bullets.push(txt);
+      } else if (txt.length <= 90 && TITLE_WORDS.test(txt)) {
+        var rolePart = txt.split(/[—–]|\s+at\s+|\s*\|\s*/)[0].replace(/\(?\b(19|20)\d{2}.*$/, '').replace(/[,–—-]\s*$/, '').trim();
+        if (rolePart && rolePart.length <= 60 && !titles.some(function (t) { return t.toLowerCase() === rolePart.toLowerCase(); })) {
+          titles.push(rolePart);
+        }
+      } else if (txt.length > 40 && /^[A-Z]/.test(txt) && !isSectionHeading(txt)) {
+        bullets.push(txt);
+      }
+    });
+    if (!bullets.length) {
+      nonEmpty.forEach(function (ln) {
+        if (/[0-9%$]/.test(ln) && ln.length > 25 && ln.length < 240 && !isSectionHeading(ln)) {
+          bullets.push(ln.replace(/^[-*•·▪–]\s*/, '').trim());
+        }
+      });
+    }
+    profile.bullets = bullets.slice(0, 10);
+    profile.jobs = buildJobsFromExperience(sec.experience, profile);
+    var mGit = joined.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9\-_]+\/?/i);
+    if (mGit) profile.github = mGit[0];
+    if (!titles.length) {
+      for (var t2 = 0; t2 < nonEmpty.length; t2++) {
+        var lt = nonEmpty[t2];
+        if (lt.length <= 60 && TITLE_WORDS.test(lt) && !isSectionHeading(lt) && !/[@|]/.test(lt)) {
+          titles.push(lt.replace(/[—–].*$/, '').trim());
+          break;
+        }
+      }
+    }
+    profile.titles = titles.slice(0, 4);
+
+    profile.education = sec.education.map(function (l) { return l.replace(/^[\s\-*•▪–]+/, '').trim(); }).filter(Boolean).slice(0, 4);
+    var certs = [];
+    sec.certs.forEach(function (l) {
+      l.replace(/^[\s\-*•▪–]+/, '').split(/[,;|]/).forEach(function (c) {
+        c = c.trim();
+        if (c && certs.indexOf(c) < 0) certs.push(c);
+      });
+    });
+    profile.certs = certs.slice(0, 8);
+    profile.projects = sec.projects.map(function (l) { return l.replace(/^[\s\-*•▪–]+/, '').trim(); }).filter(Boolean).slice(0, 6);
+
+    // Years of experience: prefer an explicit "N+ years" claim, else earliest role year
+    var ym = raw.match(/(\d{1,2})\+?\s*years?/i);
+    var years = 0;
+    if (ym) years = parseInt(ym[1], 10);
+    if (!years) {
+      var expText = sec.experience.join(' ');
+      var yrs = [];
+      var rg = /(19|20)\d{2}/g, mm;
+      while ((mm = rg.exec(expText)) !== null) {
+        var yy = Number(mm[0]);
+        if (yy >= 1970 && yy <= new Date().getFullYear() + 1) yrs.push(yy);
+      }
+      if (yrs.length) years = Math.max(0, new Date().getFullYear() - Math.min.apply(null, yrs));
+    }
+    profile.years = Math.max(0, Math.min(50, years || 0));
+
+    return profile;
+  }
+
+  /* ---------- content generators ---------- */
+
+  function articleFor(word) {
+    var w = String(word || '').trim();
+    if (!w) return 'a';
+    if (/^[A-Z]{2,}/.test(w)) return 'AFHLMNRSX'.indexOf(w[0].toUpperCase()) >= 0 ? 'an' : 'a';
+    return /^[aeiou]/i.test(w) ? 'an' : 'a';
+  }
+
+  function buildLinkedinDraft(profile, targetRole) {
+    var title = (targetRole || profile.titles[0] || 'Professional').trim();
+    var skills = profile.skills || [];
+    var headline = title + (skills.length ? ' | ' + skills.slice(0, 3).join(' · ') : '');
+    if (headline.length > 120) headline = headline.slice(0, 117) + '…';
+
+    var about = [];
+    var intro = 'I\u2019m ' + articleFor(title) + ' ' + title;
+    if (profile.years >= 1) intro += ' with ' + profile.years + '+ years of experience';
+    if (skills.length) intro += ', working hands on with ' + listJoin(skills.slice(0, 3));
+    about.push(intro + '.');
+    if (profile.summary) about.push(sentence(profile.summary));
+    if (profile.bullets.length) about.push('Recent work includes: ' + sentence(profile.bullets[0]));
+    if (profile.education.length) about.push('Education: ' + profile.education[0] + '.');
+    if (profile.certs.length) about.push('Credentials: ' + profile.certs.slice(0, 3).join(', ') + '.');
+    about.push('I\u2019m open to ' + title + ' roles \u2014 feel free to connect or send a message.');
+
+    return {
+      headline: headline,
+      about: about.join('\n\n'),
+      skills: skills.slice(0, 10).join(', '),
+      experience: profile.bullets.slice(0, 5).map(function (b) { return '• ' + b; }).join('\n'),
+      openToWork: title,
+      customUrl: 'linkedin.com/in/' + (slugifyText(profile.name) || 'yourname'),
+      networking: [
+        'Follow 5 companies in your target field and comment on 2 of their posts each week.',
+        'Join 2\u20133 groups for ' + title + ' professionals and join one discussion a week.',
+        'Ask 2 former colleagues for a short recommendation covering the skills on your updated profile.'
+      ].join('\n')
+    };
+  }
+
+  function buildResumeDraft(profile, targetRole) {
+    var title = (targetRole || profile.titles[0] || 'Professional').trim();
+    var skills = profile.skills || [];
+    var bits = [];
+    bits.push(title + (profile.years >= 1 ? ' with ' + profile.years + '+ years of experience' : '') +
+      (skills.length ? ' in ' + listJoin(skills.slice(0, 4)) : '') + '.');
+    if (profile.bullets.length) bits.push(sentence(profile.bullets[0]));
+    if (profile.certs.length) bits.push('Certified: ' + profile.certs.slice(0, 3).join(', ') + '.');
+    bits.push('Ready to bring ' + (skills[0] || 'these strengths') + ' to a ' + title + ' role.');
+    var summary = bits.join(' ');
+
+    var bullets = profile.bullets.slice(0, 4).map(function (b) {
+      var hasNumber = /[0-9]/.test(b);
+      var startsVerb = /^(led|managed|built|resolved|delivered|improved|designed|implemented|analyzed|supported|created|automated|trained|documented|coordinated|developed|maintained|reduced|increased|streamlined|launched|organized|handled|monitored)/i.test(b);
+      var suggestion = b;
+      if (hasNumber && startsVerb) {
+        suggestion = '\u2713 Strong as written \u2014 keep it.';
+      } else {
+        if (!hasNumber) suggestion += ' \u2014 add the number (how many, how much, how fast)';
+        if (!startsVerb) suggestion = '[Start with a verb] ' + suggestion;
+      }
+      return { original: b, improved: suggestion };
+    });
+
+    return {
+      summary: summary,
+      skillsOrdered: skills.slice(0, 12).join(', '),
+      bullets: bullets,
+      tips: [
+        'Start every bullet with a strong action verb and keep one achievement per bullet.',
+        'Put the most relevant skills and top 2 bullets first for the job you are applying to.',
+        'Mirror 5\u20138 keywords from the job posting in your summary and top bullet.',
+        'Keep the résumé to one page for under 10 years of experience.',
+        'Save the tailored version as a PDF whose filename includes your name and the role.'
+      ]
+    };
+  }
+
+  function buildPlatformContent(profile, targetRole, linkedinDraft, resumeSummary) {
+    var title = (targetRole || profile.titles[0] || 'Professional').trim();
+    var skills = profile.skills || [];
+    var short = resumeSummary || (profile.summary ? sentence(profile.summary) : '');
+    var mildHead = title + (skills.length ? ' | ' + skills.slice(0, 2).join(' · ') : '');
+    if (mildHead.length > 80) mildHead = mildHead.slice(0, 77) + '…';
+    return [
+      {
+        name: 'LinkedIn',
+        headline: linkedinDraft ? linkedinDraft.headline : mildHead,
+        summary: linkedinDraft ? linkedinDraft.about : short,
+        skills: skills.slice(0, 10).join(', ')
+      },
+      {
+        name: 'Indeed',
+        headline: mildHead,
+        summary: short,
+        skills: skills.slice(0, 10).join(', ')
+      },
+      {
+        name: 'Glassdoor',
+        headline: title,
+        summary: short,
+        skills: skills.slice(0, 8).join(', ')
+      }
+    ];
+  }
+
+  function storyTitle(bullet) {
+    var words = String(bullet || '').replace(/\.$/, '').split(/\s+/);
+    var t = words.slice(0, 8).join(' ');
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    return t + (words.length > 8 ? '…' : '');
+  }
+
+  function buildStarDrafts(profile) {
+    var drafts = [];
+    (profile.bullets || []).slice(0, 3).forEach(function (b) {
+      drafts.push({
+        title: storyTitle(b),
+        situation: 'Where and when: ' + (profile.titles[0] ? 'while working as ' + profile.titles[0] : 'in your role') + ' \u2014 add the employer, the timeframe and what was at stake.',
+        task: 'The goal you owned: rewrite this bullet as the objective in your own words.',
+        action: b,
+        result: 'The outcome: add the number \u2014 time saved, users helped, tickets closed, percent improved.'
+      });
+    });
+    if (!drafts.length) {
+      ['A problem you solved under pressure', 'A time you learned a new tool quickly', 'A time you helped a colleague or customer'].forEach(function (t) {
+        drafts.push({ title: t, situation: '', task: '', action: '', result: '' });
+      });
+    }
+    return drafts;
+  }
+
+  function buildPortfolioHtml(profile, opts) {
+    opts = opts || {};
+    var name = profile.name || 'Your Name';
+    var title = (opts.targetRole || profile.titles[0] || 'Professional').trim();
+    var about = (opts.about || profile.summary || '').trim();
+    if (about.length > 700) about = about.slice(0, 700).replace(/\s+\S*$/, '') + '…';
+    var skills = profile.skills || [];
+    var bullets = profile.bullets || [];
+    var edu = (profile.education || []).concat(profile.certs || []);
+    var contactBits = [];
+    if (profile.email) contactBits.push('<a href="mailto:' + esc(profile.email) + '">' + esc(profile.email) + '</a>');
+    if (profile.phone) contactBits.push(esc(profile.phone));
+    if (profile.location) contactBits.push(esc(profile.location));
+    if (profile.linkedin) {
+      var liHref = profile.linkedin.indexOf('http') === 0 ? profile.linkedin : 'https://' + profile.linkedin;
+      contactBits.push('<a href="' + esc(liHref) + '" target="_blank" rel="noopener">LinkedIn</a>');
+    }
+
+    var skillsHtml = skills.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    var bulletsHtml = bullets.slice(0, 6).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('');
+    var eduHtml = edu.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('');
+
+    return [
+      '<!DOCTYPE html>',
+      '<html lang="en">',
+      '<head>',
+      '  <meta charset="utf-8">',
+      '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+      '  <title>' + esc(name) + ' — Portfolio</title>',
+      '  <!--',
+      '    HOW TO USE THIS PORTFOLIO PAGE',
+      '    1. Edit the text between the comments in <body> — every section is plain HTML.',
+      '    2. Publish it for free on GitHub Pages:',
+      '         - Create a repository named <your-username>.github.io',
+      '         - Upload this file as index.html and commit',
+      '         - Your site will be live at https://<your-username>.github.io/',
+      '    3. Change the two colours in :root below if you want a different accent.',
+      '  -->',
+      '  <style>',
+      '    :root { --accent: #00437A; --accent-2: #85A312; --ink: #12242F; --body: #33475A; --line: #DCE5EC; --bg: #F7FAFC; }',
+      '    * { box-sizing: border-box; }',
+      '    html { scroll-behavior: smooth; }',
+      '    body { margin: 0; background: var(--bg); color: var(--body); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }',
+      '    header { background: var(--accent); color: #fff; padding: 56px 24px 44px; }',
+      '    .wrap { max-width: 860px; margin: 0 auto; }',
+      '    header h1 { margin: 0 0 6px; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.08; letter-spacing: -0.02em; }',
+      '    header p.role { margin: 0 0 14px; font-size: 1.05rem; color: #BFDDF0; font-weight: 600; }',
+      '    header .contact { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.95rem; }',
+      '    header .contact a { color: #fff; }',
+      '    main { padding: 28px 24px 56px; }',
+      '    section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; margin: 0 0 18px; }',
+      '    h2 { margin: 0 0 12px; color: var(--accent); font-size: 0.85rem; letter-spacing: 0.09em; text-transform: uppercase; }',
+      '    p { margin: 0 0 10px; }',
+      '    ul { margin: 0; padding-left: 20px; }',
+      '    li { margin-bottom: 6px; }',
+      '    .skills { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }',
+      '    .skills li { background: #EAF1F7; color: var(--accent); font-weight: 600; font-size: 0.88rem; padding: 4px 10px; border-radius: 14px; margin: 0; }',
+      '    footer { text-align: center; font-size: 0.8rem; color: #6B7C8A; padding-bottom: 32px; }',
+      '    @media (max-width: 600px) { header { padding: 40px 18px 32px; } main { padding: 20px 14px 40px; } }',
+      '  </style>',
+      '</head>',
+      '<body>',
+      '  <!-- HEADER: your name, target role and contact details -->',
+      '  <header>',
+      '    <div class="wrap">',
+      '      <h1>' + esc(name) + '</h1>',
+      '      <p class="role">' + esc(title) + '</p>',
+      '      <div class="contact">' + contactBits.join(' &nbsp;·&nbsp; ') + '</div>',
+      '    </div>',
+      '  </header>',
+      '  <main class="wrap">',
+      '    <!-- ABOUT: 2–4 sentences on what you do and what you are looking for -->',
+      '    <section>',
+      '      <h2>About</h2>',
+      '      <p>' + esc(about || 'Add a short professional summary here.').replace(/\n+/g, '</p><p>') + '</p>',
+      '    </section>',
+      (skillsHtml ? '    <!-- SKILLS: add or remove <li> items -->\n    <section>\n      <h2>Skills</h2>\n      <ul class="skills">' + skillsHtml + '</ul>\n    </section>' : ''),
+      (bulletsHtml ? '    <!-- EXPERIENCE HIGHLIGHTS: one <li> per achievement -->\n    <section>\n      <h2>Experience highlights</h2>\n      <ul>' + bulletsHtml + '</ul>\n    </section>' : ''),
+      (eduHtml ? '    <!-- EDUCATION & CERTIFICATIONS -->\n    <section>\n      <h2>Education &amp; Certifications</h2>\n      <ul>' + eduHtml + '</ul>\n    </section>' : ''),
+      '    <!-- CONTACT: replace with your own details or a short note -->',
+      '    <section>',
+      '      <h2>Contact</h2>',
+      '      <p>Email: ' + (profile.email ? '<a href="mailto:' + esc(profile.email) + '">' + esc(profile.email) + '</a>' : '[your email]') + '</p>',
+      '    </section>',
+      '  </main>',
+      '  <footer>Built with Captiva WDS Learner Support</footer>',
+      '</body>',
+      '</html>'
+    ].filter(function (x) { return x !== ''; }).join('\n');
+  }
+
+  /* ---------- WD résumé template output ---------- */
+
+  var SKILL_CATEGORIES = [
+    { name: 'Operating Systems', words: ['windows', 'linux', 'macos', 'ios', 'android', 'unix', 'rhel'] },
+    { name: 'Software & Productivity Tools', words: ['microsoft 365', 'office', 'excel', 'word', 'powerpoint', 'outlook', 'teams', 'sharepoint', 'google workspace', 'slack', 'zoom'] },
+    { name: 'IT Support Tools', words: ['active directory', 'entra', 'ticketing', 'servicenow', 'jira', 'confluence', 'helpdesk', 'service desk', 'remote desktop', 'intune', 'asset'] },
+    { name: 'Networking Fundamentals', words: ['vpn', 'dns', 'dhcp', 'firewall', 'tcp/ip', 'networking', 'network', 'cisco', 'routing', 'switching', 'wi-fi', 'wifi', 'lan', 'wan'] },
+    { name: 'Security Fundamentals', words: ['splunk', 'siem', 'sentinel', 'nist', 'cmmc', 'iso', 'hipaa', 'pci', 'mfa', 'wireshark', 'nessus', 'nmap', 'openvas', 'incident', 'vulnerab', 'penetration', 'cyberark', 'endpoint', 'access control', 'risk', 'compliance', 'audit', 'phishing', 'security'] },
+    { name: 'Hardware', words: ['printer', 'hardware', 'laptop', 'desktop', 'peripheral', 'mobile', 'device'] },
+    { name: 'Other Tools', words: ['python', 'sql', 'powershell', 'bash', 'java', 'javascript', 'git', 'github', 'aws', 'azure', 'docker', 'kubernetes', 'terraform', 'power bi', 'tableau', 'salesforce', 'automation', 'bash'] }
+  ];
+
+  function categorizeSkills(skills) {
+    var out = SKILL_CATEGORIES.map(function (c) { return { name: c.name, items: [] }; });
+    (skills || []).forEach(function (raw) {
+      var s = String(raw || '').trim();
+      if (!s) return;
+      var low = s.toLowerCase();
+      var placed = false;
+      for (var i = 0; i < SKILL_CATEGORIES.length; i++) {
+        var words = SKILL_CATEGORIES[i].words;
+        for (var w = 0; w < words.length; w++) {
+          if (low.indexOf(words[w]) >= 0) { out[i].items.push(s); placed = true; break; }
+        }
+        if (placed) break;
+      }
+      if (!placed) out[out.length - 1].items.push(s);
+    });
+    return out.filter(function (c) { return c.items.length; });
+  }
+
+  function splitJobHeader(raw) {
+    var txt = String(raw || '').replace(/^[\s\-*•▪–]+/, '').trim();
+    var dates = '';
+    var mDates = txt.match(/\(([^)]+)\)\s*$/);
+    if (mDates) { dates = mDates[1].trim(); txt = txt.slice(0, mDates.index).trim(); }
+    var parts = txt.split(/\s+[—–]\s+|\s*\|\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var title = '', rest = '';
+    if (parts.length >= 2) { title = parts[0]; rest = parts.slice(1).join(', '); }
+    else {
+      var at = txt.split(/\s+at\s+/i);
+      if (at.length >= 2) { title = at[0]; rest = at.slice(1).join(', '); }
+      else { title = txt; rest = ''; }
+    }
+    var company = '', location = '';
+    if (rest) {
+      var rp = rest.split(/\s*,\s*/).filter(Boolean);
+      company = rp[0] || '';
+      if (rp.length > 1) location = rp.slice(1).join(', ');
+    }
+    return { title: title, company: company, location: location, dates: dates };
+  }
+
+  function buildJobsFromExperience(expLines, profile) {
+    var jobs = [];
+    var cur = null;
+    var hasDate = /((19|20)\d{2})\s*[–—-]\s*(Present|Current|(19|20)\d{2})/i;
+    for (var i = 0; i < expLines.length; i++) {
+      var raw = expLines[i];
+      var isBullet = /^\s*([-*•·▪–]|\d+[.)])\s+/.test(raw);
+      var txt = raw.replace(/^\s*([-*•·▪–]|\d+[.)])\s+/, '').trim();
+      if (isBullet) {
+        if (!cur) { cur = { title: '', company: '', location: '', dates: '', bullets: [] }; jobs.push(cur); }
+        if (txt) cur.bullets.push(txt);
+        continue;
+      }
+      var looksHeader = hasDate.test(raw) || (TITLE_WORDS.test(txt) && txt.length <= 110) || /\s[—–|]\s/.test(raw);
+      if (looksHeader && txt.length <= 140) {
+        var h = splitJobHeader(raw);
+        cur = { title: h.title, company: h.company, location: h.location, dates: h.dates, bullets: [] };
+        jobs.push(cur);
+      } else if (cur && txt) {
+        if (!cur.bullets.length) cur.bullets.push(txt);
+      }
+    }
+    jobs = jobs.filter(function (j) { return j.title || j.bullets.length; });
+    if (!jobs.length && profile.bullets.length) {
+      jobs.push({ title: profile.titles[0] || '', company: '', location: '', dates: '', bullets: profile.bullets.slice() });
+    }
+    return jobs.slice(0, 5);
+  }
+
+  var RESUME_ICON_PHONE = '<svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true"><path fill="#fff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>';
+  var RESUME_ICON_MAIL = '<svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true"><path fill="#fff" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>';
+  var RESUME_ICON_PIN = '<svg viewBox="0 0 24 24" width="9" height="9" aria-hidden="true"><path fill="#fff" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
+
+  function buildResumeTemplateHtml(profile, opts) {
+    opts = opts || {};
+    var e = esc;
+    var name = (profile.name || 'Your Name');
+    var role = (opts.targetRole || profile.titles[0] || 'Desired Job Role / Title');
+    var summary = (opts.summary || profile.summary || '').trim();
+    var skills = profile.skills || [];
+    var jobs = profile.jobs && profile.jobs.length ? profile.jobs : buildJobsFromExperience([], profile);
+    var certs = profile.certs || [];
+    var education = profile.education || [];
+    var cats = categorizeSkills(skills);
+
+    if (!summary) {
+      summary = (name ? '' : '') + 'Add a two-to-three sentence professional summary here — who you are, your strongest skills and the role you are targeting.';
+    }
+
+    /* contact rows */
+    var contact = [];
+    if (profile.phone) contact.push({ icon: RESUME_ICON_PHONE, text: profile.phone });
+    if (profile.email) contact.push({ icon: RESUME_ICON_MAIL, text: profile.email });
+    if (profile.location) contact.push({ icon: RESUME_ICON_PIN, text: profile.location });
+    if (profile.linkedin) contact.push({ icon: 'in', text: profile.linkedin.replace(/^https?:\/\//, '') });
+    if (profile.github) contact.push({ icon: 'gh', text: profile.github.replace(/^https?:\/\//, '') });
+
+    var contactHtml = contact.length ? contact.map(function (c) {
+      var icon = c.icon.length > 2 ? c.icon : '<span style="font-size:6.6pt;font-weight:700;letter-spacing:0">' + e(c.icon) + '</span>';
+      return '<div class="contact-row"><span class="val">' + e(c.text) + '</span><span class="icon">' + icon + '</span></div>';
+    }).join('') : '<div class="contact-row"><span class="val placeholder">Add phone, email and location</span></div>';
+
+    /* education */
+    var eduHtml = '';
+    if (education.length) {
+      eduHtml = education.map(function (line) {
+        var parts = String(line).split(/\s+[—–-]\s+/);
+        if (parts.length >= 2) {
+          return '<div class="item">' + e(parts[0]) + '<span class="sub">' + e(parts.slice(1).join(' — ')) + '</span></div>';
+        }
+        return '<div class="item">' + e(line) + '</div>';
+      }).join('');
+    } else {
+      eduHtml = '<div class="item placeholder">Add degree or credential and school</div>';
+    }
+
+    /* core competencies */
+    var compHtml = skills.slice(0, 8).map(function (s) { return '<div class="item">' + e(s) + '</div>'; }).join('') ||
+      '<div class="item placeholder">Add your top skills</div>';
+
+    /* certifications */
+    var certHtml = '';
+    if (certs.length) {
+      certHtml = certs.slice(0, 6).map(function (c) {
+        var m = String(c).match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+        var n = m ? m[1] : c;
+        var y = m ? m[2] : '';
+        return '<div class="item">' + e(n) + (y ? '<span class="sub">' + e(y) + '</span>' : '') + '</div>';
+      }).join('');
+    } else {
+      certHtml = '<div class="item placeholder">Add certifications and dates</div>';
+    }
+
+    /* jobs */
+    var jobsHtml = '';
+    if (jobs.length) {
+      jobsHtml = jobs.map(function (j) {
+        var lineBits = [];
+        if (j.company) lineBits.push(j.company);
+        if (j.location) lineBits.push(j.location);
+        if (j.dates) lineBits.push(j.dates);
+        var line = lineBits.join(' | ');
+        var ul = j.bullets.length ? '<ul>' + j.bullets.map(function (b) { return '<li>' + e(b) + '</li>'; }).join('') + '</ul>' : '';
+        return '<div class="job">' +
+          (j.title ? '<h3>' + e(j.title) + '</h3>' : '') +
+          (line ? '<p class="line">' + e(line) + '</p>' : '') + ul + '</div>';
+      }).join('');
+    } else {
+      jobsHtml = '<div class="job"><h3>Job Title</h3><p class="line">Company Name | City, State | Month Year – Present</p>' +
+        '<ul><li class="placeholder">Add 2–4 achievement bullets for this role.</li></ul></div>';
+    }
+
+    /* technical skills */
+    var skillsHtml = cats.length ? cats.map(function (c) {
+      return '<div class="skills-cat"><b>' + e(c.name) + ':</b> ' + e(c.items.join(', ')) + '</div>';
+    }).join('') : '<div class="skills-cat placeholder">Add your technical skills in the résumé.</div>';
+
+    var html = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>' + e(name) + ' — Résumé</title>\n' +
+      '<!--\n  WD résumé template layout, generated from the learner\'s résumé.\n' +
+      '  Print or Save as PDF (Letter); edit any text directly before exporting.\n-->\n' +
+      '<style>\n' +
+      '  @page { size: letter; margin: 0; }\n' +
+      '  :root { --navy: #11374F; --cream: #E3DBC7; --tan: #B9A773; --ink: #262626; --muted: #767171; }\n' +
+      '  * { box-sizing: border-box; }\n' +
+      '  html, body { margin: 0; padding: 0; background: #e9edf1; color: var(--ink); }\n' +
+      '  body { font-family: "Tw Cen MT", "Century Gothic", "Gill Sans MT", "Gill Sans", "Trebuchet MS", Arial, sans-serif; font-size: 9.8pt; line-height: 1.42; }\n' +
+      '  .page { width: 8.5in; min-height: 11in; margin: 0 auto; background: #fff; }\n' +
+      '  .band { background: var(--navy); color: var(--cream); text-align: center; padding: 19pt 30pt 16pt; }\n' +
+      '  .band h1 { margin: 0; font-family: "Gill Sans MT", "Gill Sans", "Century Gothic", Calibri, sans-serif; font-weight: 700; font-size: 24pt; letter-spacing: .18em; text-transform: uppercase; line-height: 1.08; }\n' +
+      '  .band .role { margin: 6pt 0 0; font-family: Cambria, Georgia, serif; font-style: italic; font-size: 9.5pt; letter-spacing: .24em; text-transform: uppercase; }\n' +
+      '  .cols { display: grid; grid-template-columns: 2.15in 1fr; }\n' +
+      '  aside { padding: 14pt 14pt 14pt 18pt; text-align: center; color: var(--muted); font-size: 8.6pt; }\n' +
+      '  aside hr { border: none; border-top: 1px solid var(--tan); margin: 0; }\n' +
+      '  aside .sec { padding: 7pt 0 8pt; }\n' +
+      '  aside .sec:first-child { padding-top: 0; }\n' +
+      '  aside h2 { font-family: "Century Gothic", "Tw Cen MT", Calibri, sans-serif; font-size: 9.4pt; font-weight: 400; letter-spacing: .22em; text-transform: uppercase; color: var(--navy); margin: 0 0 5pt; }\n' +
+      '  .contact-row { display: flex; align-items: center; justify-content: flex-end; gap: 6pt; margin: 3.5pt 0; }\n' +
+      '  .contact-row .val { overflow-wrap: anywhere; text-align: right; font-size: 8.4pt; }\n' +
+      '  .icon { width: 15pt; height: 15pt; border-radius: 50%; background: var(--tan); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }\n' +
+      '  aside .item { margin: 0 0 3pt; }\n' +
+      '  aside .item .sub { display: block; font-size: 8.1pt; }\n' +
+      '  main { padding: 15pt 24pt 16pt 20pt; border-left: 1.5px solid var(--navy); }\n' +
+      '  main .sec { margin: 0 0 11pt; }\n' +
+      '  main h2 { font-family: "Century Gothic", "Tw Cen MT", Calibri, sans-serif; font-size: 10.8pt; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--navy); margin: 0 0 6pt; }\n' +
+      '  main p { margin: 0; }\n' +
+      '  .job { margin: 0 0 9pt; }\n' +
+      '  .job h3 { margin: 0 0 1pt; font-size: 10.6pt; }\n' +
+      '  .job .line { font-size: 9.8pt; margin: 0 0 4pt; }\n' +
+      '  .job ul { margin: 0; padding-left: 15pt; }\n' +
+      '  .job li { margin: 0 0 2pt; }\n' +
+      '  .skills-cat { margin: 0 0 3pt; }\n' +
+      '  .quals { list-style: none; margin: 0; padding: 0; }\n' +
+      '  .quals li { margin: 0 0 2pt; }\n' +
+      '  .placeholder { color: var(--muted); }\n' +
+      '  @media print { html, body { background: #fff; } .page { margin: 0; } }\n' +
+      '  @media (max-width: 700px) { .page { width: 100%; } .cols { grid-template-columns: 1fr; } main { border-left: none; border-top: 1.5px solid var(--navy); } }\n' +
+      '</style>\n</head>\n<body>\n<div class="page">\n' +
+      '  <header class="band"><h1>' + e(name) + '</h1><p class="role">' + e(role) + '</p></header>\n' +
+      '  <div class="cols">\n' +
+      '    <aside>\n' +
+      '      <div class="sec"><h2>Contact</h2>' + contactHtml + '</div>\n' +
+      '      <hr>\n' +
+      '      <div class="sec"><h2>Education</h2>' + eduHtml + '</div>\n' +
+      '      <hr>\n' +
+      '      <div class="sec"><h2>Core Competencies</h2>' + compHtml + '</div>\n' +
+      '      <hr>\n' +
+      '      <div class="sec"><h2>Volunteer Experience</h2><div class="item">Organization<span class="sub">Your Role</span><span class="sub">Location, 20XX</span></div><div class="item placeholder">Add or delete volunteer entries</div></div>\n' +
+      '      <hr>\n' +
+      '      <div class="sec"><h2>Professional Affiliations</h2><div class="item placeholder">Add memberships or groups</div></div>\n' +
+      '      <hr>\n' +
+      '      <div class="sec"><h2>Awards or Achievements</h2><div class="item placeholder">Add awards and recognition</div></div>\n' +
+      '      <hr>\n' +
+      '      <div class="sec"><h2>Certifications</h2>' + certHtml + '</div>\n' +
+      '    </aside>\n' +
+      '    <main>\n' +
+      '      <div class="sec"><h2>Summary</h2><p>' + e(summary).replace(/\n+/g, '</p><p>') + '</p></div>\n' +
+      '      <div class="sec"><h2>Professional Experience</h2>' + jobsHtml + '</div>\n' +
+      '      <div class="sec"><h2>Technical Skills</h2>' + skillsHtml + '</div>\n' +
+      '      <div class="sec"><h2>Additional Qualifications</h2><ul class="quals">' +
+      '        <li><b>Languages:</b> <span class="placeholder">[add languages]</span></li>\n' +
+      '        <li><b>Work Authorization:</b> <span class="placeholder">[add if relevant]</span></li>\n' +
+      '        <li><b>Schedule Availability:</b> <span class="placeholder">[full-time, evenings, weekends, flexible]</span></li>\n' +
+      '        <li><b>Driver’s License:</b> <span class="placeholder">[if relevant]</span></li>\n' +
+      '        <li><b>Willingness to Travel / Commute:</b> <span class="placeholder">[optional]</span></li>\n' +
+      '      </ul></div>\n' +
+      '    </main>\n' +
+      '  </div>\n</div>\n</body>\n</html>';
+    return html;
+  }
+
+  /* ---------- reading résumé files (txt / md / docx) ---------- */
+
+  function xmlToText(xml) {
+    return String(xml || '')
+      .replace(/<w:tab\b[^>]*\/>/g, '\t')
+      .replace(/<w:br\b[^>]*\/>/g, '\n')
+      .replace(/<\/w:p>/g, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function readDocxText(buffer) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var view = new DataView(buffer);
+        var eocd = -1;
+        for (var i = view.byteLength - 22; i >= Math.max(0, view.byteLength - 65557); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd < 0) throw new Error('Not a valid .docx file');
+        var centralOffset = view.getUint32(eocd + 16, true);
+        var count = view.getUint16(eocd + 10, true);
+        var pos = centralOffset;
+        var target = null;
+        for (var c = 0; c < count; c++) {
+          if (view.getUint32(pos, true) !== 0x02014b50) break;
+          var method = view.getUint16(pos + 10, true);
+          var compSize = view.getUint32(pos + 20, true);
+          var nameLen = view.getUint16(pos + 28, true);
+          var extraLen = view.getUint16(pos + 30, true);
+          var commentLen = view.getUint16(pos + 32, true);
+          var localOffset = view.getUint32(pos + 42, true);
+          var name = new TextDecoder('utf-8').decode(new Uint8Array(buffer, pos + 46, nameLen));
+          if (name === 'word/document.xml') { target = { method: method, compSize: compSize, localOffset: localOffset }; break; }
+          pos += 46 + nameLen + extraLen + commentLen;
+        }
+        if (!target) throw new Error('No document text found in this .docx');
+        var lp = target.localOffset;
+        var lnameLen = view.getUint16(lp + 26, true);
+        var lextraLen = view.getUint16(lp + 28, true);
+        var dataStart = lp + 30 + lnameLen + lextraLen;
+        var data = new Uint8Array(buffer, dataStart, target.compSize);
+        if (target.method === 0) {
+          resolve(xmlToText(new TextDecoder('utf-8').decode(data)));
+        } else if (target.method === 8) {
+          if (typeof DecompressionStream === 'undefined') {
+            throw new Error('This browser cannot unpack .docx files — paste the text instead');
+          }
+          var ds = new DecompressionStream('deflate-raw');
+          var stream = new Blob([data]).stream().pipeThrough(ds);
+          new Response(stream).arrayBuffer().then(function (buf) {
+            resolve(xmlToText(new TextDecoder('utf-8').decode(buf)));
+          }, function () {
+            reject(new Error('Could not unpack this .docx — paste the text instead'));
+          });
+        } else {
+          throw new Error('Unsupported .docx compression');
+        }
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  function readTextFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var res = reader.result;
+        if (res instanceof ArrayBuffer && /\.docx$/i.test(file.name)) {
+          readDocxText(res).then(resolve, reject);
+        } else {
+          resolve(String(res || ''));
+        }
+      };
+      reader.onerror = function () { reject(new Error('Could not read that file')); };
+      if (/\.docx$/i.test(file.name)) reader.readAsArrayBuffer(file);
+      else reader.readAsText(file);
+    });
+  }
+
+  /* ---------- Content Studio tab ---------- */
+
+  function resumeStatusText(rs, parsed) {
+    if (!rs.text) return 'No résumé loaded yet for this learner.';
+    var bits = [];
+    bits.push(rs.filename || (rs.source === 'form' ? 'short form entries' : rs.source === 'paste' ? 'pasted text' : 'sample résumé'));
+    bits.push(rs.text.length + ' characters');
+    if (parsed) {
+      bits.push(parsed.name || 'name not found');
+      bits.push((parsed.skills || []).length + ' skills');
+      bits.push((parsed.bullets || []).length + ' achievement lines');
+    }
+    return 'Loaded: ' + bits.join(' · ');
+  }
+
+  function parsedSummaryHtml(profile, rs) {
+    if (!profile) return '';
+    function row(label, val) {
+      if (!val) return '';
+      return '<tr><th style="width:150px">' + esc(label) + '</th><td>' + val + '</td></tr>';
+    }
+    var html = '<div class="card"><h2>Résumé read so far</h2><div class="table-wrap"><table><tbody>';
+    html += row('Name', esc(profile.name || '—'));
+    html += row('Email', esc(profile.email || '—'));
+    html += row('Phone', esc(profile.phone || '—'));
+    html += row('Location', esc(profile.location || '—'));
+    html += row('LinkedIn', esc(profile.linkedin || '—'));
+    html += row('Job titles', profile.titles.length ? profile.titles.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') : '<span class="muted">none found</span>');
+    html += row('Experience', profile.years ? esc(profile.years + '+ years (from the résumé)') : '<span class="muted">not detected</span>');
+    html += row('Skills', profile.skills.length ? profile.skills.slice(0, 16).map(function (s) { return '<span class="tag">' + esc(s) + '</span>'; }).join('') : '<span class="muted">none found</span>');
+    html += row('Achievement lines', profile.bullets.length ? '<span class="small">' + profile.bullets.slice(0, 3).map(function (b) { return '• ' + esc(b); }).join('<br>') + (profile.bullets.length > 3 ? '<br><span class="muted">+ ' + (profile.bullets.length - 3) + ' more</span>' : '') + '</span>' : '<span class="muted">none found</span>');
+    html += row('Education', profile.education.length ? esc(profile.education.join('; ')) : '<span class="muted">none found</span>');
+    html += row('Certifications', profile.certs.length ? esc(profile.certs.join(', ')) : '<span class="muted">none found</span>');
+    html += '</tbody></table></div>';
+    html += '<p class="small muted" style="margin:8px 0 0">If something was read wrong, the drafts below can be edited directly — and you can edit the résumé text in the paste box and run Generate again.</p></div>';
+    return html;
+  }
+
+  function genField(path, label, value, multiline, rows) {
+    if (multiline) {
+      return '<label class="field"><span class="lbl">' + esc(label) + '</span>' +
+        '<textarea data-gen="' + esc(path) + '" rows="' + (rows || 4) + '">' + esc(value || '') + '</textarea></label>';
+    }
+    return '<label class="field"><span class="lbl">' + esc(label) + '</span>' +
+      '<input type="text" data-gen="' + esc(path) + '" value="' + esc(value || '') + '"></label>';
+  }
+
+  function copyBtn(path, label, msg) {
+    return '<button type="button" class="btn secondary small" data-copy="' + esc(path) + '" data-copy-msg="' + esc(msg || 'Copied') + '">' + esc(label || 'Copy') + '</button>';
+  }
+
+  function renderGenerated(gen, l) {
+    var html = '<div class="card" style="border-color:#C9DCE8;background:#F7FAFC"><div class="spread">' +
+      '<div><b>Drafts generated</b> <span class="small muted">' + esc(gen.at ? 'from the résumé on ' + fmtDate(gen.at.slice(0, 10)) : '') +
+      ' · target role: ' + esc(gen.targetRole || '—') + '</span></div>' +
+      '<button type="button" class="btn secondary small" id="regenerateBtn">Regenerate all</button></div></div>';
+
+    /* --- LinkedIn drafts --- */
+    html += '<div class="card"><div class="spread"><h2 style="margin:0">LinkedIn content</h2>' +
+      '<div class="row">' + copyBtn('linkedin.headline', 'Copy headline', 'Headline copied') +
+      copyBtn('linkedin.about', 'Copy About', 'About copied') +
+      '<button type="button" class="btn small" id="applyLinkedinDraft">Save to LinkedIn checklist</button></div></div>' +
+      genField('linkedin.headline', 'Headline', gen.linkedin.headline) +
+      genField('linkedin.about', 'About section', gen.linkedin.about, true, 8) +
+      genField('linkedin.experience', 'Experience bullets (paste into your newest role)', gen.linkedin.experience, true, 5) +
+      genField('linkedin.skills', 'Skills to list', gen.linkedin.skills) +
+      genField('linkedin.openToWork', 'Open to Work title', gen.linkedin.openToWork) +
+      genField('linkedin.customUrl', 'Suggested custom URL', gen.linkedin.customUrl) +
+      genField('linkedin.networking', 'Networking actions', gen.linkedin.networking, true, 4) +
+      '<p class="small muted" style="margin:6px 0 0">“Save to LinkedIn checklist” copies the headline and custom URL into the LinkedIn tab notes and marks those sections In Progress.</p></div>';
+
+    /* --- Resume update --- */
+    html += '<div class="card"><div class="spread"><h2 style="margin:0">Résumé update</h2>' +
+      '<div class="row">' + copyBtn('resume.summary', 'Copy summary', 'Summary copied') + '</div></div>' +
+      genField('resume.summary', 'Professional summary', gen.resume.summary, true, 4) +
+      genField('resume.skillsOrdered', 'Skills order (matching skills first)', gen.resume.skillsOrdered) +
+      '<div class="table-wrap"><table><thead><tr><th>Current bullet</th><th>Suggested rewrite</th></tr></thead><tbody>' +
+      (gen.resume.bullets || []).map(function (b) {
+        return '<tr><td class="small">' + esc(b.original) + '</td><td class="small">' + esc(b.improved) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<h3 style="margin:12px 0 6px">Checks before you save</h3><ul class="small" style="margin:0 0 0 18px;padding:0">' +
+      (gen.resume.tips || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+      '<p class="small muted" style="margin:8px 0 0">Use the Resume Tailoring tab to run the per-job checklist and save a tailoring record.</p></div>';
+
+    /* --- Job platform content --- */
+    html += '<div class="card"><div class="spread"><h2 style="margin:0">Job platform profile content</h2>' +
+      '<button type="button" class="btn small" id="applyPlatformDraft">Save summaries to platform notes</button></div>';
+    (gen.platforms || []).forEach(function (p, i) {
+      html += '<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">' +
+        '<div class="spread"><b>' + esc(p.name) + '</b><div class="row">' +
+        copyBtn('platforms.' + i + '.headline', 'Copy headline', p.name + ' headline copied') +
+        copyBtn('platforms.' + i + '.summary', 'Copy summary', p.name + ' summary copied') + '</div></div>' +
+        genField('platforms.' + i + '.headline', p.name + ' headline', p.headline) +
+        genField('platforms.' + i + '.summary', p.name + ' summary / description', p.summary, true, 4) +
+        genField('platforms.' + i + '.skills', p.name + ' skills', p.skills) + '</div>';
+    });
+    html += '</div>';
+
+    /* --- Interview prep drafts --- */
+    html += '<div class="card"><div class="spread"><h2 style="margin:0">Interview prep — STAR story drafts</h2>' +
+      '<button type="button" class="btn small" id="addAllStars">Add all to STAR stories</button></div>';
+    (gen.starDrafts || []).forEach(function (d, i) {
+      html += '<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">' +
+        '<div class="spread"><b>' + esc(d.title) + '</b>' +
+        (d.added ? '<span class="tag done">Added to STAR stories</span>'
+          : '<button type="button" class="btn secondary small" data-add-star="' + i + '">Add to STAR stories</button>') + '</div>' +
+        '<div class="small" style="margin-top:6px"><b>S:</b> ' + esc(d.situation || '—') + '<br>' +
+        '<b>T:</b> ' + esc(d.task || '—') + '<br><b>A:</b> ' + esc(d.action || '—') + '<br>' +
+        '<b>R:</b> ' + esc(d.result || '—') + '</div></div>';
+    });
+    html += '</div>';
+
+    /* --- Résumé in the WD template --- */
+    var rtHtml = gen.resumeTemplateHtml || buildResumeTemplateHtml(gen.profile || {}, { targetRole: gen.targetRole, summary: gen.resume && gen.resume.summary });
+    html += '<div class="card"><div class="spread"><h2 style="margin:0">Résumé — WD template</h2>' +
+      '<div class="row"><button type="button" class="btn secondary small" id="printResumeTemplate">Print / Save as PDF</button>' +
+      '<button type="button" class="btn small" id="downloadResumeTemplate">Download résumé (.html)</button></div></div>' +
+      '<p class="small muted" style="margin:0 0 8px">The updated résumé laid out in the WD résumé template: navy header band, sidebar with contact, education, competencies and certifications, and the main column with summary, experience, skills and qualifications. Edit any text in the preview, then print or save as PDF.</p>' +
+      '<iframe id="resumeTemplateFrame" class="summary-frame" title="Résumé preview" style="height:760px" srcdoc="' + esc(rtHtml) + '"></iframe></div>';
+
+    /* --- Portfolio --- */
+    html += '<div class="card"><div class="spread"><h2 style="margin:0">Portfolio page (HTML)</h2>' +
+      '<div class="row"><button type="button" class="btn secondary small" id="copyPortfolio">Copy HTML code</button>' +
+      '<button type="button" class="btn small" id="downloadPortfolio">Download portfolio.html</button></div></div>' +
+      '<p class="small muted" style="margin:0 0 8px">Ready-to-publish one-page site built from the résumé: header, about, skills, experience highlights, education and contact. Publish free on GitHub Pages — the comment at the top of the file explains the three steps.</p>' +
+      '<iframe id="portfolioFrame" class="summary-frame" title="Portfolio preview" style="height:520px" srcdoc="' + esc(gen.portfolioHtml || '') + '"></iframe>' +
+      '<details class="readme" style="margin-top:10px;background:#fff"><summary>View the HTML code</summary>' +
+      '<textarea id="portfolioCode" rows="12" readonly style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px">' + esc(gen.portfolioHtml || '') + '</textarea></details>' +
+      '</div>';
+
+    return html;
+  }
+
+  function renderCreate() {
+    var l = activeLearner();
+    if (!l) return emptyState('Add a learner in the Intake tab first.');
+    var rs = l.resumeSource || emptyResumeSource();
+    var gen = l.generated;
+    var parsed = rs.text ? parseResume(rs.text) : null;
+
+    var html = '<div class="card">' + learnerSelectHtml(l.id) + '</div>';
+
+    /* Step 1 — résumé source */
+    html += '<div class="card"><h2>Step 1 · Load the learner’s résumé</h2>' +
+      '<div class="row" style="margin-bottom:12px">' +
+      '<label class="btn secondary small" for="resumeFileInput" style="cursor:pointer">Upload file (.txt, .md, .docx)</label>' +
+      '<input type="file" id="resumeFileInput" accept=".txt,.md,.markdown,.docx,text/plain" hidden>' +
+      '<span class="small muted" id="resumeStatus">' + esc(resumeStatusText(rs, parsed)) + '</span></div>';
+
+    html += '<details class="readme" style="background:#fff;border-color:var(--line)"><summary>Or paste résumé text</summary>' +
+      '<textarea id="resumePaste" rows="8" placeholder="Paste the full résumé text here…">' + esc(rs.source === 'paste' ? rs.text : '') + '</textarea>' +
+      '<div class="row" style="margin-top:8px"><button type="button" class="btn small" id="useResumePaste">Use pasted text</button>' +
+      '<button type="button" class="btn secondary small" id="clearResumeText">Remove résumé text</button></div></details>';
+
+    function fv(key) { return parsed && parsed[key] ? parsed[key] : ''; }
+    html += '<details class="readme" style="background:#fff;border-color:var(--line)"><summary>Or fill in the details (short form)</summary>' +
+      '<div class="grid-2">' +
+      '<label class="field"><span class="lbl">Full name</span><input type="text" id="cfName" value="' + esc(fv('name')) + '"></label>' +
+      '<label class="field"><span class="lbl">Email</span><input type="text" id="cfEmail" value="' + esc(fv('email')) + '"></label>' +
+      '<label class="field"><span class="lbl">Phone</span><input type="text" id="cfPhone" value="' + esc(fv('phone')) + '"></label>' +
+      '<label class="field"><span class="lbl">Location</span><input type="text" id="cfLocation" value="' + esc(fv('location')) + '"></label>' +
+      '<label class="field"><span class="lbl">LinkedIn URL</span><input type="text" id="cfLinkedin" value="' + esc(fv('linkedin')) + '"></label>' +
+      '<label class="field"><span class="lbl">Current or most recent job title</span><input type="text" id="cfTitle" value="' + esc((parsed && parsed.titles && parsed.titles[0]) || '') + '"></label>' +
+      '</div>' +
+      '<label class="field"><span class="lbl">Skills <span class="hint">Comma separated</span></span><input type="text" id="cfSkills" value="' + esc(parsed ? parsed.skills.slice(0, 14).join(', ') : '') + '"></label>' +
+      '<label class="field"><span class="lbl">Achievements / experience <span class="hint">One line each, numbers welcome</span></span><textarea id="cfAchievements" rows="4">' + esc(parsed ? parsed.bullets.join('\n') : '') + '</textarea></label>' +
+      '<label class="field"><span class="lbl">Education</span><input type="text" id="cfEducation" value="' + esc(parsed ? parsed.education.join('; ') : '') + '"></label>' +
+      '<label class="field"><span class="lbl">Certifications</span><input type="text" id="cfCerts" value="' + esc(parsed ? parsed.certs.join(', ') : '') + '"></label>' +
+      '<div class="row"><button type="button" class="btn small" id="useResumeForm">Use these details</button></div></details>';
+
+    html += '<div class="grid-2" style="margin-top:12px;align-items:end">' +
+      '<label class="field" style="margin:0"><span class="lbl">Target role <span class="hint">Headlines and summaries use this; blank = most recent job title from the résumé</span></span>' +
+      '<input type="text" id="createTargetRole" value="' + esc(rs.targetRole) + '" placeholder="e.g. IT Support Specialist"></label>' +
+      '<div class="field" style="margin:0"><button type="button" class="btn" id="generateBtn">Generate all content</button></div></div>';
+    html += '</div>';
+
+    if (parsed) html += parsedSummaryHtml(parsed, rs);
+
+    if (!gen) {
+      html += '<div class="card"><p class="empty">' + (rs.text
+        ? 'Résumé loaded. Click “Generate all content” to draft LinkedIn, résumé, job-platform and interview content plus a portfolio page.'
+        : 'Load a résumé above to get started: upload it, paste the text, or fill the short form.') + '</p></div>';
+    } else {
+      html += renderGenerated(gen, l);
+    }
+
+    return html;
+  }
+
+  function getGenValue(gen, path) {
+    var parts = String(path).split('.');
+    var obj = gen;
+    for (var i = 0; i < parts.length; i++) {
+      if (obj == null) return '';
+      obj = obj[parts[i]];
+    }
+    return obj == null ? '' : String(obj);
+  }
+
+  function setGenValue(gen, path, value) {
+    var parts = String(path).split('.');
+    var obj = gen;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (obj == null) return;
+      obj = obj[parts[i]];
+    }
+    if (obj != null) obj[parts[parts.length - 1]] = value;
+  }
+
+  function copyText(text, message) {
+    function done() { toast(message || 'Copied to clipboard'); }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('Could not copy — select the text and copy it manually', true); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function generateForLearner(l) {
+    var rs = l.resumeSource || emptyResumeSource();
+    if (!rs.text || !rs.text.trim()) { toast('Load a résumé first (upload, paste or fill the form)', true); return; }
+    var profile = parseResume(rs.text);
+    var target = (rs.targetRole || '').trim() || profile.titles[0] || 'Professional';
+    var linkedin = buildLinkedinDraft(profile, target);
+    var resume = buildResumeDraft(profile, target);
+    var platforms = buildPlatformContent(profile, target, linkedin, resume.summary);
+    var starDrafts = buildStarDrafts(profile);
+    var portfolioHtml = buildPortfolioHtml(profile, { targetRole: target, about: linkedin.about, summary: resume.summary });
+    var resumeTemplateHtml = buildResumeTemplateHtml(profile, { targetRole: target, summary: resume.summary });
+    l.generated = {
+      at: new Date().toISOString(),
+      targetRole: target,
+      profile: profile,
+      linkedin: linkedin,
+      resume: resume,
+      platforms: platforms,
+      starDrafts: starDrafts.map(function (d) { d.added = false; return d; }),
+      portfolioHtml: portfolioHtml,
+      resumeTemplateHtml: resumeTemplateHtml
+    };
+    persist();
+    toast('Content generated for ' + l.name);
+    renderApp();
+  }
+
+  function applyLinkedinDraft(l) {
+    var gen = l.generated;
+    if (!gen || !gen.linkedin) return;
+    var hl = gen.linkedin.headline || '';
+    var cu = gen.linkedin.customUrl || '';
+    if (!l.linkedinChecklist.headline) l.linkedinChecklist.headline = { status: 'Not Started', notes: '' };
+    l.linkedinChecklist.headline.notes = hl;
+    if (l.linkedinChecklist.headline.status === 'Not Started') l.linkedinChecklist.headline.status = 'In Progress';
+    if (cu) {
+      if (!l.linkedinChecklist.customUrl) l.linkedinChecklist.customUrl = { status: 'Not Started', notes: '' };
+      l.linkedinChecklist.customUrl.notes = cu;
+      if (l.linkedinChecklist.customUrl.status === 'Not Started') l.linkedinChecklist.customUrl.status = 'In Progress';
+    }
+    if (gen.linkedin.about) {
+      if (!l.linkedinChecklist.about) l.linkedinChecklist.about = { status: 'Not Started', notes: '' };
+      if (!l.linkedinChecklist.about.notes) {
+        l.linkedinChecklist.about.notes = 'Draft ready — about section written from résumé';
+        if (l.linkedinChecklist.about.status === 'Not Started') l.linkedinChecklist.about.status = 'In Progress';
+      }
+    }
+    persist();
+    toast('Saved headline and custom URL to the LinkedIn checklist notes');
+    renderApp();
+  }
+
+  function applyPlatformDraft(l) {
+    var gen = l.generated;
+    if (!gen || !gen.platforms) return;
+    var changed = 0;
+    gen.platforms.forEach(function (pc) {
+      l.platforms.forEach(function (p) {
+        if (p.name.trim().toLowerCase() === pc.name.trim().toLowerCase()) {
+          p.notes = ('Summary: ' + normSpace(pc.summary)).slice(0, 500);
+          changed++;
+        }
+      });
+    });
+    persist();
+    toast(changed ? 'Platform notes updated on ' + changed + ' row' + (changed > 1 ? 's' : '') : 'No matching platform rows — add them in the Platforms tab first', !changed);
+    renderApp();
+  }
+
+  function addStarDraft(l, index) {
+    var gen = l.generated;
+    if (!gen || !gen.starDrafts) return;
+    var d = gen.starDrafts[index];
+    if (!d || d.added) return;
+    l.starStories.push({
+      id: uid(),
+      title: d.title || 'Untitled story',
+      situation: d.situation || '',
+      task: d.task || '',
+      action: d.action || '',
+      result: d.result || '',
+      practiced: false,
+      createdAt: new Date().toISOString()
+    });
+    d.added = true;
+    persist();
+    toast('STAR story added');
+  }
+
+  function bindCreate() {
+    var l = activeLearner();
+    if (!l) return;
+    bindLearnerSelect();
+
+    var rs = l.resumeSource || (l.resumeSource = emptyResumeSource());
+
+    function loadResumeText(text, source, filename) {
+      var t = String(text || '').trim();
+      if (!t) { toast('That résumé is empty', true); return; }
+      rs.text = t;
+      rs.source = source;
+      rs.filename = filename || '';
+      rs.loadedAt = new Date().toISOString();
+      l.generated = null;
+      persist();
+      toast('Résumé loaded (' + t.length + ' characters)');
+      renderApp();
+    }
+
+    var fileInput = $('#resumeFileInput');
+    if (fileInput) fileInput.addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      readTextFile(file).then(function (text) {
+        loadResumeText(text, 'upload', file.name);
+      }, function (err) {
+        toast('Could not read that file: ' + err.message, true);
+      });
+      e.target.value = '';
+    });
+
+    var pasteBtn = $('#useResumePaste');
+    if (pasteBtn) pasteBtn.addEventListener('click', function () {
+      var ta = $('#resumePaste');
+      loadResumeText(ta ? ta.value : '', 'paste', 'pasted text');
+    });
+
+    var clearBtn = $('#clearResumeText');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      if (!window.confirm('Remove the saved résumé text and generated drafts for ' + l.name + '?')) return;
+      l.resumeSource = emptyResumeSource();
+      l.generated = null;
+      persist();
+      toast('Résumé text removed');
+      renderApp();
+    });
+
+    var formBtn = $('#useResumeForm');
+    if (formBtn) formBtn.addEventListener('click', function () {
+      function v(id) { var el = $('#' + id); return el ? el.value.trim() : ''; }
+      var name = v('cfName');
+      var lines = [];
+      if (name) lines.push(name);
+      var contact = [v('cfLocation'), v('cfEmail'), v('cfPhone')].filter(Boolean).join(' | ');
+      if (contact) lines.push(contact);
+      if (v('cfLinkedin')) lines.push(v('cfLinkedin'));
+      var title = v('cfTitle');
+      if (title) lines.push('', 'EXPERIENCE', title + ' — (add employer and dates)');
+      var ach = v('cfAchievements');
+      if (ach) {
+        if (!title) lines.push('', 'EXPERIENCE');
+        ach.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (a) { lines.push('- ' + a.replace(/^[-*•]\s*/, '')); });
+      }
+      if (v('cfSkills')) lines.push('', 'SKILLS', v('cfSkills'));
+      if (v('cfEducation')) lines.push('', 'EDUCATION', v('cfEducation'));
+      if (v('cfCerts')) lines.push('', 'CERTIFICATIONS', v('cfCerts'));
+      loadResumeText(lines.join('\n'), 'form', 'short form entries');
+    });
+
+    var targetInput = $('#createTargetRole');
+    if (targetInput) targetInput.addEventListener('input', function () {
+      rs.targetRole = targetInput.value;
+      persist();
+    });
+
+    var genBtn = $('#generateBtn');
+    if (genBtn) genBtn.addEventListener('click', function () { generateForLearner(l); });
+
+    var regenBtn = $('#regenerateBtn');
+    if (regenBtn) regenBtn.addEventListener('click', function () { generateForLearner(l); });
+
+    if (l.generated) {
+      var gen = l.generated;
+      $all('[data-gen]').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          setGenValue(gen, inp.getAttribute('data-gen'), inp.value);
+          persist();
+        });
+      });
+      $all('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var val = getGenValue(gen, btn.getAttribute('data-copy'));
+          copyText(val, btn.getAttribute('data-copy-msg') || 'Copied');
+        });
+      });
+      var applyLi = $('#applyLinkedinDraft');
+      if (applyLi) applyLi.addEventListener('click', function () { applyLinkedinDraft(l); });
+      var applyPf = $('#applyPlatformDraft');
+      if (applyPf) applyPf.addEventListener('click', function () { applyPlatformDraft(l); });
+      $all('[data-add-star]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          addStarDraft(l, Number(btn.getAttribute('data-add-star')));
+          renderApp();
+        });
+      });
+      var addAll = $('#addAllStars');
+      if (addAll) addAll.addEventListener('click', function () {
+        addStarDraft(l, 0);
+        for (var k = 1; k < (gen.starDrafts || []).length; k++) addStarDraft(l, k);
+        renderApp();
+      });
+      var copyPortfolio = $('#copyPortfolio');
+      if (copyPortfolio) copyPortfolio.addEventListener('click', function () {
+        copyText(gen.portfolioHtml || '', 'Portfolio HTML copied');
+      });
+      var dlPortfolio = $('#downloadPortfolio');
+      if (dlPortfolio) dlPortfolio.addEventListener('click', function () {
+        downloadFile((slugifyText(l.name) || 'learner') + '-portfolio.html', gen.portfolioHtml || '', 'text/html;charset=utf-8');
+        toast('portfolio.html downloaded');
+      });
+      function fmtDateForFile() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+      var dlR = $('#downloadResumeTemplate');
+      if (dlR) dlR.addEventListener('click', function () {
+        var html = gen.resumeTemplateHtml || '';
+        downloadFile((l.name || 'Learner').replace(/[\\/:*?"<>|]/g, '') + ' - Resume.html', html, 'text/html;charset=utf-8');
+        toast('Résumé downloaded');
+      });
+      var prR = $('#printResumeTemplate');
+      if (prR) prR.addEventListener('click', function () {
+        var w = window.open('', '_blank');
+        if (!w) { toast('Allow pop-ups to open the print view', true); return; }
+        try {
+          w.document.open();
+          w.document.write(gen.resumeTemplateHtml || '');
+          w.document.close();
+          setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 400);
+        } catch (e) { toast('Could not open the print view', true); }
+      });
+    }
+  }
+
+  /* ---------- learner summary document ---------- */
+
+  function buildLearnerSummaryHtml(l) {
+    var sessions = l.sessions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var services = {};
+    sessions.forEach(function (s) { (s.pre.services || []).forEach(function (x) { services[x] = true; }); });
+    var serviceList = Object.keys(services);
+    var li = linkedinCompletion(l);
+    var platforms = l.platforms.filter(function (p) { return p.accountExists; });
+    var created = l.platforms.filter(function (p) { return p.accountExists && p.accountOrigin === 'created'; });
+    var stories = l.starStories || [];
+    var portfolios = l.portfolios || [];
+    var tailoring = (l.resumeSessions || []).slice().sort(function (a, b) { return (a.sessionDate || '') < (b.sessionDate || '') ? 1 : -1; });
+    var gen = l.generated;
+    var headline = (gen && gen.linkedin && gen.linkedin.headline) || '';
+    var targetRole = (l.resumeSource && l.resumeSource.targetRole) || (gen && gen.targetRole) || '';
+    var lastFollow = sessions.length ? sessions[0].post.followUpActions : '';
+    var avgScore = null;
+    var scores = sessions.map(function (s) { return s.post.feedbackScore; }).filter(function (v) { return v != null && v !== ''; });
+    if (scores.length) avgScore = Math.round((scores.reduce(function (a, b) { return a + Number(b); }, 0) / scores.length) * 10) / 10;
+
+    var e = esc;
+    var html = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>Learner Summary — ' + e(l.name) + '</title>\n<style>\n' +
+      '  * { box-sizing: border-box; }\n' +
+      '  body { margin: 0; background: #F4F7FA; color: #2F4254; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }\n' +
+      '  .doc { max-width: 800px; margin: 0 auto; background: #fff; }\n' +
+      '  header { background: #00437A; color: #fff; padding: 26px 34px 22px; }\n' +
+      '  header .kicker { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #A9DBF5; margin: 0 0 6px; }\n' +
+      '  header h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.1; }\n' +
+      '  header p { margin: 0; color: #D3E6F4; font-size: 13px; }\n' +
+      '  .body { padding: 22px 34px 30px; }\n' +
+      '  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 20px; }\n' +
+      '  .tile { border: 1px solid #D8E2EA; border-radius: 8px; padding: 10px 12px; }\n' +
+      '  .tile b { display: block; font-size: 22px; color: #00437A; line-height: 1.1; }\n' +
+      '  .tile span { font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: #5C7080; }\n' +
+      '  h2 { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: #00437A; margin: 22px 0 8px; border-bottom: 1px solid #D8E2EA; padding-bottom: 4px; }\n' +
+      '  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }\n' +
+      '  th { text-align: left; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: #5C7080; padding: 4px 6px; border-bottom: 1px solid #D8E2EA; }\n' +
+      '  td { padding: 5px 6px; border-bottom: 1px solid #EDF2F6; vertical-align: top; }\n' +
+      '  tr:last-child td { border-bottom: none; }\n' +
+      '  .pill { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #EAF1F7; color: #00437A; margin: 0 3px 2px 0; }\n' +
+      '  .pill.done { background: #E4F0DC; color: #3F5A10; }\n' +
+      '  .pill.warn { background: #FBEDEC; color: #8A1C14; }\n' +
+      '  ul { margin: 4px 0 0 18px; padding: 0; }\n' +
+      '  li { margin-bottom: 3px; }\n' +
+      '  .note { color: #5C7080; font-size: 11.5px; }\n' +
+      '  .next { background: #F2F6E4; border-left: 3px solid #85A312; padding: 10px 12px; border-radius: 4px; }\n' +
+      '  footer { padding: 12px 34px 20px; font-size: 10.5px; color: #6B7C8A; display: flex; justify-content: space-between; gap: 12px; }\n' +
+      '  @media print { body { background: #fff; } .doc { max-width: none; } }\n' +
+      '  @media (max-width: 600px) { .tiles { grid-template-columns: 1fr 1fr; } }\n' +
+      '</style>\n</head>\n<body>\n<div class="doc">\n';
+
+    html += '<header>\n' +
+      '  <p class="kicker">Captiva Solutions · Learner Support Summary</p>\n' +
+      '  <h1>' + e(l.name || 'Learner') + '</h1>\n' +
+      '  <p>' + [e(l.email || ''), headline ? e(headline) : '', targetRole ? 'Target: ' + e(targetRole) : ''].filter(Boolean).join(' · ') + '</p>\n' +
+      '</header>\n<div class="body">\n';
+
+    html += '<div class="tiles">\n' +
+      '  <div class="tile"><b>' + sessions.length + '</b><span>Sessions</span></div>\n' +
+      '  <div class="tile"><b>' + li.pct + '%</b><span>LinkedIn checklist</span></div>\n' +
+      '  <div class="tile"><b>' + platforms.length + '</b><span>Platform accounts</span></div>\n' +
+      '  <div class="tile"><b>' + stories.length + '</b><span>STAR stories</span></div>\n' +
+      '</div>\n';
+
+    html += '<h2>Profile &amp; services</h2>\n<table><tbody>\n' +
+      '<tr><th style="width:170px">Services requested</th><td>' + (serviceList.length ? serviceList.map(function (s) { return '<span class="pill">' + e(s) + '</span>'; }).join('') : '<span class="note">—</span>') + '</td></tr>\n' +
+      '<tr><th>Latest session</th><td>' + (sessions.length ? e(fmtDate(sessions[0].date)) + ' · ' + e(sessions[0].phase) : '<span class="note">—</span>') + '</td></tr>\n' +
+      '<tr><th>Average feedback</th><td>' + (avgScore == null ? '<span class="note">—</span>' : e(avgScore) + ' / 5 (' + scores.length + ' score' + (scores.length > 1 ? 's' : '') + ')') + '</td></tr>\n' +
+      '<tr><th>Accounts created</th><td>' + created.length + (created.length ? ' (' + created.map(function (p) { return e(p.name); }).join(', ') + ')' : '') + '</td></tr>\n' +
+      '</tbody></table>\n';
+
+    html += '<h2>LinkedIn checklist — ' + li.pct + '% complete</h2>\n<table><thead><tr><th>Section</th><th style="width:110px">Status</th><th>Notes</th></tr></thead><tbody>\n';
+    LINKEDIN_SECTIONS.forEach(function (sec) {
+      var cur = l.linkedinChecklist[sec.key] || { status: 'Not Started', notes: '' };
+      html += '<tr><td>' + e(sec.label) + '</td><td><span class="pill ' + (cur.status === 'Done' ? 'done' : '') + '">' + e(cur.status) + '</span></td><td>' + (cur.notes ? e(cur.notes) : '<span class="note">—</span>') + '</td></tr>\n';
+    });
+    html += '</tbody></table>\n';
+
+    html += '<h2>Job platforms</h2>\n';
+    if (!l.platforms.length) html += '<p class="note">No platform records yet.</p>\n';
+    else {
+      html += '<table><thead><tr><th>Platform</th><th>Account</th><th>Profile</th><th>Résumé</th><th>Alerts</th><th>Notes</th></tr></thead><tbody>\n';
+      l.platforms.forEach(function (p) {
+        var origin = !p.accountExists ? '—' : (p.accountOrigin === 'created' ? 'Created' + (p.accountCreatedAt ? ' ' + e(fmtDate(p.accountCreatedAt)) : '') : (p.accountOrigin === 'existing' ? 'Already had' : '—'));
+        html += '<tr><td>' + e(p.name) + '</td><td>' + origin + '</td><td>' + (p.accountExists ? p.profileComplete + '%' : '—') + '</td><td>' + (p.resumeUploaded ? 'Yes' : 'No') + '</td><td>' + (p.jobAlertsEnabled ? 'Yes' : 'No') + '</td><td>' + (p.notes ? e(p.notes) : '<span class="note">—</span>') + '</td></tr>\n';
+      });
+      html += '</tbody></table>\n';
+    }
+
+    html += '<h2>Interview prep — STAR stories (' + stories.length + ')</h2>\n';
+    if (!stories.length) html += '<p class="note">No STAR stories recorded yet.</p>\n';
+    else {
+      html += '<ul>\n' + stories.map(function (s) {
+        return '<li><b>' + e(s.title || 'Untitled') + '</b>' + (s.practiced ? ' <span class="pill done">Practiced</span>' : ' <span class="pill warn">Not practiced</span>') + '</li>\n';
+      }).join('') + '</ul>\n';
+    }
+
+    html += '<h2>Portfolio</h2>\n';
+    if (!portfolios.length) html += '<p class="note">No portfolio recorded yet.</p>\n';
+    else {
+      html += '<ul>\n' + portfolios.map(function (p) {
+        var url = portfolioUrl(p.githubUsername, p.repoName);
+        var done = PORTFOLIO_SECTIONS.filter(function (pair) { return p.sections[pair[0]]; }).length;
+        return '<li>' + (url ? '<a href="' + e(url) + '">' + e(url) + '</a>' : e(p.githubUsername || 'Portfolio')) +
+          ' — ' + done + ' of ' + PORTFOLIO_SECTIONS.length + ' sections' + (p.deployed ? ' · <span class="pill done">Deployed</span>' : ' · <span class="pill warn">Not deployed</span>') + '</li>\n';
+      }).join('') + '</ul>\n';
+    }
+
+    html += '<h2>Résumé tailoring (' + tailoring.length + ')</h2>\n';
+    if (!tailoring.length) html += '<p class="note">No tailoring records yet.</p>\n';
+    else {
+      html += '<ul>\n' + tailoring.slice(0, 5).map(function (r) {
+        var done = RESUME_CHECKLIST.filter(function (c) { return r.checklist[c.key]; }).length;
+        return '<li>' + e(fmtDate(r.sessionDate)) + (r.jobTitle ? ' — ' + e(r.jobTitle) : '') + ' · checklist ' + done + '/' + RESUME_CHECKLIST.length + (r.notes ? ' · ' + e(r.notes) : '') + '</li>\n';
+      }).join('') + '</ul>\n';
+    }
+
+    html += '<h2>Recent sessions</h2>\n';
+    if (!sessions.length) html += '<p class="note">No sessions recorded yet.</p>\n';
+    else {
+      html += '<table><thead><tr><th style="width:110px">Date</th><th>Phase</th><th>Services</th><th>Follow-up</th></tr></thead><tbody>\n';
+      sessions.slice(0, 3).forEach(function (s) {
+        html += '<tr><td>' + e(fmtDate(s.date)) + '</td><td>' + e(s.phase) + '</td><td>' + (s.pre.services || []).map(function (x) { return '<span class="pill">' + e(x) + '</span>'; }).join('') + '</td><td>' + (s.post.followUpActions ? e(s.post.followUpActions) : '<span class="note">—</span>') + '</td></tr>\n';
+      });
+      html += '</tbody></table>\n';
+    }
+
+    var nextSteps = [];
+    if (lastFollow) nextSteps.push('<li>' + e(lastFollow) + '</li>');
+    if (li.done < li.total) nextSteps.push('<li>Finish the LinkedIn checklist: ' + (li.total - li.done) + ' section' + (li.total - li.done > 1 ? 's' : '') + ' still open.</li>');
+    var unpracticed = stories.filter(function (s) { return !s.practiced; }).length;
+    if (unpracticed) nextSteps.push('<li>Practise ' + unpracticed + ' STAR stor' + (unpracticed > 1 ? 'ies' : 'y') + ' out loud.</li>');
+    if (!stories.length) nextSteps.push('<li>Record STAR stories in Interview Prep.</li>');
+    if (portfolios.length && !portfolios.some(function (p) { return p.deployed; })) nextSteps.push('<li>Deploy the portfolio site and add the live URL.</li>');
+    if (!nextSteps.length) nextSteps.push('<li>Nothing outstanding — keep the profile updated and review at the next session.</li>');
+    html += '<h2>Next steps</h2>\n<div class="next"><ul>' + nextSteps.join('') + '</ul></div>\n';
+
+    html += '</div>\n<footer><span>Captiva Solutions · Learner Support</span><span>' + e(fmtDate(todayISO())) + '</span></footer>\n</div>\n</body>\n</html>';
+    return html;
+  }
+
+  function printLearnerSummary(l) {
+    var html = buildLearnerSummaryHtml(l);
+    var w = window.open('', '_blank');
+    if (!w) { toast('Allow pop-ups to open the print view', true); return; }
+    try {
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 400);
+    } catch (e) {
+      toast('Could not open the print view', true);
+    }
+  }
+
+  function dashboardLearner() {
+    var found = null;
+    for (var i = 0; i < state.learners.length; i++) {
+      if (state.learners[i].id === ui.dashLearnerId) { found = state.learners[i]; break; }
+    }
+    if (!found && state.learners.length) { found = state.learners[0]; ui.dashLearnerId = found.id; }
+    return found;
+  }
+
+  /* =====================================================================
      APP SHELL / RENDER
      ===================================================================== */
   function renderTabs() {
@@ -2403,6 +3901,7 @@
     switch (ui.tab) {
       case 'intake': html = renderIntake(); break;
       case 'resume': html = renderResume(); break;
+      case 'create': html = renderCreate(); break;
       case 'linkedin': html = renderLinkedin(); break;
       case 'platforms': html = renderPlatforms(); break;
       case 'interview': html = renderInterview(); break;
@@ -2414,6 +3913,7 @@
     switch (ui.tab) {
       case 'intake': bindIntake(); break;
       case 'resume': bindResume(); break;
+      case 'create': bindCreate(); break;
       case 'linkedin': bindLinkedin(); break;
       case 'platforms': bindPlatforms(); break;
       case 'interview': bindInterview(); break;
