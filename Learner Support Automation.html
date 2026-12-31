@@ -1,0 +1,2435 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  LEARNER SUPPORT AUTOMATION — Phase 3 & 4
+  ============================================================================
+  README / HOW TO USE
+  ----------------------------------------------------------------------------
+  This is a single self-contained web app (HTML + CSS + JavaScript, no server,
+  no internet connection needed). All data is stored in your browser's
+  localStorage on this device; nothing is ever sent anywhere.
+
+  HOW TO OPEN
+    Double-click this file (or open it in Chrome, Edge, Firefox or Safari).
+
+  TABS
+    1. Intake          — log a learner's pre-session intake and the post-session
+                         record. Every submission appears in the records table
+                         below the form, where it can be edited, deleted or
+                         exported to CSV.
+    2. Resume Tailoring — paste a job posting, extract keywords, work through
+                         the tailoring checklist, then save the outcome to the
+                         learner's record. (This module guides you — it never
+                         edits a resume file itself.)
+    3. LinkedIn        — track the status of each LinkedIn section per learner
+                         and see completion %.
+    4. Platforms       — track each learner's job-platform accounts: account
+                         exists, profile %, resume uploaded, job alerts, notes.
+    5. Interview Prep  — record the 3 STAR stories built with each learner.
+    6. Portfolio       — track GitHub portfolio sites, sections completed and
+                         deployment status.
+    7. Dashboard       — monthly summary counts for review, plus JSON backup
+                         and CSV export.
+
+  DATA MODEL NOTES
+    - Learners are created automatically the first time you save an intake
+      record for them (matched on email, then name).
+    - The LinkedIn checklist, platform tracker, STAR stories and portfolio
+      records are stored on the LEARNER (not per session), so a returning
+      learner keeps their progress.
+    - Each platform row says whether the learner already had the account or
+      created it with Captiva, and keeps the creation date. The dashboard
+      counts only accounts marked "Created with Captiva", in the month of
+      that date.
+    - Sample data is loaded the first time the app runs so you can try every
+      tab immediately. Export JSON first, then clear your browser's site data
+      (or use the Reset button on the Dashboard) to start with a blank app.
+
+  BACKUP
+    Header → "Export JSON" downloads everything as one file.
+    Header → "Import JSON" validates the file and asks whether to merge it
+    into your current data or replace it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learner Support Automation — Phase 3 &amp; 4</title>
+<style>
+  :root{
+    --navy:#00437A; --navy-2:#00355F; --blue:#0078BE; --lime:#85A312;
+    --ink:#10222F; --body:#2F4254; --muted:#5C7080; --line:#D8E2EA;
+    --bg:#F4F7FA; --white:#FFFFFF; --danger:#B3261E;
+    --radius:8px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--body);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:14px; line-height:1.45;
+  }
+  /* ---------- top bar ---------- */
+  .topbar{
+    background:var(--navy); color:#fff; padding:14px 24px;
+    display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:12px}
+  .brand-mark{
+    width:38px; height:38px; border-radius:8px; background:#fff; color:var(--navy);
+    display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:19px; letter-spacing:-.02em;
+  }
+  .brand h1{font-size:16px; margin:0; font-weight:700; letter-spacing:.01em}
+  .brand p{margin:2px 0 0; font-size:11.5px; color:#BBD6EA; letter-spacing:.04em; text-transform:uppercase}
+  .top-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .save-pill{
+    font-size:12px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25);
+    padding:4px 10px; border-radius:20px; color:#DFF0FB; white-space:nowrap;
+  }
+  .save-pill.saved{color:#fff; border-color:rgba(133,163,18,.8); background:rgba(133,163,18,.25)}
+  .top-actions .btn{border-color:rgba(255,255,255,.55); background:transparent; color:#fff}
+  .top-actions .btn:hover{background:rgba(255,255,255,.12)}
+
+  /* ---------- tabs ---------- */
+  .tabs{
+    display:flex; gap:2px; background:#fff; border-bottom:1px solid var(--line);
+    padding:0 16px; overflow-x:auto; position:sticky; top:0; z-index:5;
+  }
+  .tab-btn{
+    border:none; background:none; font:inherit; font-size:13.5px; font-weight:600;
+    color:var(--muted); padding:12px 14px; cursor:pointer; white-space:nowrap;
+    border-bottom:3px solid transparent;
+  }
+  .tab-btn:hover{color:var(--navy)}
+  .tab-btn.active{color:var(--navy); border-bottom-color:var(--lime)}
+
+  /* ---------- layout ---------- */
+  .panel{max-width:1180px; margin:0 auto; padding:22px 24px 70px}
+  .card{
+    background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(16,34,47,.04);
+  }
+  .card h2{
+    font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--navy);
+    margin:0 0 12px; font-weight:700;
+  }
+  .card h3{font-size:14px; color:var(--ink); margin:0 0 8px}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+  .spread{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap}
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:12px 18px}
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:12px 18px}
+  @media (max-width:820px){ .grid-2,.grid-3{grid-template-columns:1fr} }
+
+  /* ---------- form controls ---------- */
+  .field{display:block; margin:0 0 12px}
+  .field .lbl{display:block; font-size:12.5px; font-weight:600; color:var(--ink); margin-bottom:4px}
+  .field .req{color:var(--danger)}
+  .field .hint{display:block; font-weight:400; color:var(--muted); font-size:11.5px; margin-top:2px}
+  input[type=text], input[type=email], input[type=url], input[type=number], input[type=date], select, textarea{
+    width:100%; padding:8px 10px; border:1px solid #BFCEDA; border-radius:6px;
+    font:inherit; font-size:13.5px; color:var(--ink); background:#fff;
+  }
+  textarea{min-height:64px; resize:vertical}
+  input:focus, select:focus, textarea:focus{outline:2px solid #9CCBE8; outline-offset:0; border-color:var(--blue)}
+  .checks{display:flex; flex-wrap:wrap; gap:8px 18px; padding:4px 0}
+  .check{display:flex; gap:6px; align-items:center; font-size:13.5px; font-weight:500; color:var(--ink)}
+  .btn{
+    font:inherit; font-size:13px; font-weight:600; padding:8px 14px; border-radius:6px;
+    border:1px solid var(--navy); background:var(--navy); color:#fff; cursor:pointer; white-space:nowrap;
+  }
+  .btn:hover{background:var(--navy-2)}
+  .btn.secondary{background:#fff; color:var(--navy)}
+  .btn.secondary:hover{background:#EAF1F7}
+  .btn.small{padding:4px 9px; font-size:12px}
+  .btn.danger{background:#fff; color:var(--danger); border-color:#E0B4AF}
+  .btn.danger:hover{background:#FBEDEC}
+  .btn.lime{background:var(--lime); border-color:var(--lime); color:#fff}
+  .btn.lime:hover{background:#73910F}
+
+  /* ---------- tables ---------- */
+  .table-wrap{overflow-x:auto}
+  table{border-collapse:collapse; width:100%; font-size:13px}
+  th{
+    text-align:left; font-size:11px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); padding:8px 8px; border-bottom:2px solid var(--line); white-space:nowrap;
+  }
+  td{padding:8px; border-bottom:1px solid var(--line); vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td .btn{margin-right:4px}
+  .empty{color:var(--muted); font-size:13px; padding:14px 4px}
+
+  /* ---------- tags & pills ---------- */
+  .tag{
+    display:inline-block; font-size:11px; font-weight:600; padding:2px 7px; border-radius:11px;
+    background:#EAF1F7; color:var(--navy); margin:0 4px 4px 0; white-space:nowrap;
+  }
+  .tag.lime{background:#F2F6E4; color:#4D5D0B}
+  .tag.warn{background:#FBEDEC; color:var(--danger)}
+  .tag.done{background:#DFF0FB; color:#00437A}
+
+  /* ---------- progress ---------- */
+  .bar{height:8px; background:#E4EDF4; border-radius:5px; overflow:hidden; width:200px}
+  .bar > span{display:block; height:100%; background:var(--lime)}
+  .pct{font-size:13px; font-weight:700; color:var(--navy)}
+
+  /* ---------- keyword chips ---------- */
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; background:#EAF1F7; color:var(--navy);
+    border:1px solid #C9DCE8; border-radius:15px; padding:3px 6px 3px 10px; font-size:12.5px; font-weight:600;
+  }
+  .chip button{border:none; background:none; cursor:pointer; color:var(--navy); font-size:14px; line-height:1; padding:0 2px}
+  .chip button:hover{color:var(--danger)}
+
+  /* ---------- metrics ---------- */
+  .metrics{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  @media (max-width:820px){ .metrics{grid-template-columns:1fr 1fr} }
+  .metric{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px}
+  .metric .val{font-size:30px; font-weight:800; color:var(--navy); line-height:1.1}
+  .metric .lab{font-size:11.5px; color:var(--muted); letter-spacing:.03em; text-transform:uppercase; margin-top:4px}
+  .metric .sub{font-size:11px; color:var(--muted); margin-top:4px}
+
+  /* ---------- readme ---------- */
+  details.readme{background:#EAF1F7; border:1px solid #C9DCE8; border-radius:var(--radius); padding:10px 14px; margin-bottom:16px}
+  details.readme summary{cursor:pointer; font-weight:700; color:var(--navy); font-size:13px}
+  details.readme p, details.readme li{font-size:12.5px; color:var(--body)}
+  details.readme ul{margin:6px 0 4px 18px; padding:0}
+
+  /* ---------- banner ---------- */
+  .banner{background:#F2F6E4; border:1px solid #C9DC8A; border-radius:var(--radius); padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap}
+  .banner b{color:#4D5D0B}
+  .errors{background:#FBEDEC; border:1px solid #E0B4AF; color:#8A1C14; border-radius:var(--radius); padding:10px 14px; margin-bottom:14px; font-size:13px}
+  .errors ul{margin:4px 0 0 18px; padding:0}
+
+  /* ---------- dialog ---------- */
+  dialog{border:none; border-radius:12px; padding:22px 24px; max-width:440px; width:92%; box-shadow:0 18px 50px rgba(0,0,0,.28)}
+  dialog::backdrop{background:rgba(16,34,47,.45)}
+  dialog h3{margin:0 0 8px; color:var(--navy); font-size:16px}
+  dialog p{margin:0 0 16px; font-size:13.5px; color:var(--body)}
+  .dlg-actions{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap}
+
+  /* ---------- toast ---------- */
+  #toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:var(--navy); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px;
+    opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease; z-index:100; max-width:90vw;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  #toast.error{background:var(--danger)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">C</div>
+    <div>
+      <h1>Learner Support Automation</h1>
+      <p>Phase 3 &amp; 4 · 1:1 session tracker</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="saveStatus" class="save-pill">Data saved locally</span>
+    <button type="button" class="btn small" id="btnExportJson">Export JSON</button>
+    <button type="button" class="btn small" id="btnImportJson">Import JSON</button>
+    <input type="file" id="fileImport" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+
+<main class="panel" id="panel"></main>
+
+<dialog id="confirmDialog">
+  <h3 id="dlgTitle"></h3>
+  <p id="dlgBody"></p>
+  <div class="dlg-actions">
+    <button type="button" class="btn secondary small" id="dlgCancel">Cancel</button>
+    <button type="button" class="btn small" id="dlgAlt">Merge</button>
+    <button type="button" class="btn small" id="dlgOk">Replace</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     CONSTANTS
+     ===================================================================== */
+  var STORAGE_KEY = 'captiva_lsa_v1';
+  var APP_VERSION = 1;
+
+  var TABS = [
+    { id: 'intake',    label: 'Intake' },
+    { id: 'resume',    label: 'Resume Tailoring' },
+    { id: 'linkedin',  label: 'LinkedIn' },
+    { id: 'platforms', label: 'Platforms' },
+    { id: 'interview', label: 'Interview Prep' },
+    { id: 'portfolio', label: 'Portfolio' },
+    { id: 'dashboard', label: 'Dashboard' }
+  ];
+
+  var SERVICES = [
+    'Resume Tailoring',
+    'LinkedIn Optimization',
+    'Job Platform Support',
+    'Interview Prep',
+    'Portfolio Review'
+  ];
+
+  var LINKEDIN_SECTIONS = [
+    { key: 'profilePhoto', label: 'Profile Photo', hint: '' },
+    { key: 'headline',     label: 'Headline',      hint: 'Record the new headline' },
+    { key: 'about',        label: 'About Section', hint: 'Record key changes' },
+    { key: 'experience',   label: 'Experience',    hint: '' },
+    { key: 'skills',       label: 'Skills',        hint: '' },
+    { key: 'openToWork',   label: 'Open to Work',  hint: '' },
+    { key: 'customUrl',    label: 'Custom URL',    hint: 'Record the URL' },
+    { key: 'networking',   label: 'Networking Actions', hint: 'Groups joined, posts commented' }
+  ];
+  var LINKEDIN_STATUSES = ['Not Started', 'In Progress', 'Done'];
+
+  var PORTFOLIO_SECTIONS = [
+    ['navigation', 'Navigation'],
+    ['intro', 'Intro'],
+    ['about', 'About'],
+    ['projects', 'Projects'],
+    ['contact', 'Contact']
+  ];
+
+  var RESUME_CHECKLIST = [
+    { key: 'summary', label: 'Summary updated with job title + 2–3 keywords' },
+    { key: 'skills',  label: 'Skills section reordered, matching skills first' },
+    { key: 'bullets', label: 'Top 2 bullets of most relevant experience rewritten with keywords' },
+    { key: 'dates',   label: 'Dates, job titles, company names verified' },
+    { key: 'saved',   label: 'Saved as PDF with naming convention' }
+  ];
+
+  /* =====================================================================
+     SMALL HELPERS
+     ===================================================================== */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function dateToISO(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function todayISO() { return dateToISO(new Date()); }
+
+  function currentMonthKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+  }
+
+  function monthKeyOf(iso) { return iso ? String(iso).slice(0, 7) : ''; }
+
+  function monthLabel(key) {
+    if (key === 'all') return 'All time';
+    var parts = String(key).split('-');
+    var months = ['January', 'February', 'March', 'April', 'May', 'June',
+                  'July', 'August', 'September', 'October', 'November', 'December'];
+    var idx = parseInt(parts[1], 10) - 1;
+    return (months[idx] || '') + ' ' + parts[0];
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(iso);
+    var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+
+  function timeNowLabel() {
+    var d = new Date();
+    var hours = d.getHours();
+    var mins = pad2(d.getMinutes());
+    var ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return hours + ':' + mins + ' ' + ampm;
+  }
+
+  function toast(message, isError) {
+    var el = $('#toast');
+    el.textContent = message;
+    el.className = isError ? 'show error' : 'show';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.className = ''; }, 2600);
+  }
+
+  /* =====================================================================
+     DATA LAYER
+     ===================================================================== */
+  var state = { learners: [] };
+
+  // UI-only state (not persisted; rebuilt each visit)
+  var ui = {
+    tab: 'intake',
+    activeLearnerId: null,
+    month: currentMonthKey(),
+    editingSessionId: null,
+    editingStoryId: null,
+    editingPortfolioId: null
+  };
+
+  var resumeDrafts = {}; // per-learner in-memory draft for the Resume Tailoring tab
+
+  function defaultLinkedinChecklist() {
+    var out = {};
+    LINKEDIN_SECTIONS.forEach(function (s) {
+      out[s.key] = { status: 'Not Started', notes: '' };
+    });
+    return out;
+  }
+
+  function defaultPlatforms() {
+    return ['LinkedIn', 'Indeed', 'Glassdoor', 'Other'].map(function (name) {
+      return {
+        id: uid(),
+        name: name,
+        accountExists: false,
+        accountOrigin: null,
+        accountCreatedAt: null,
+        profileComplete: 0,
+        resumeUploaded: false,
+        jobAlertsEnabled: false,
+        notes: ''
+      };
+    });
+  }
+
+  function makeLearner(name, email) {
+    return {
+      id: uid(),
+      name: String(name || '').trim(),
+      email: String(email || '').trim(),
+      createdAt: new Date().toISOString(),
+      linkedinChecklist: defaultLinkedinChecklist(),
+      platforms: defaultPlatforms(),
+      starStories: [],
+      portfolios: [],
+      resumeSessions: [],
+      sessions: []
+    };
+  }
+
+  // Fill in any missing pieces so older or hand-edited JSON still opens.
+  function normalizeData(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.learners)) {
+      throw new Error('This file does not look like a Learner Support Automation export (missing "learners" list).');
+    }
+    var data = { version: APP_VERSION, learners: [] };
+    raw.learners.forEach(function (l) {
+      if (!l || typeof l !== 'object') return;
+      var learner = {
+        id: l.id || uid(),
+        name: String(l.name || 'Unnamed learner'),
+        email: String(l.email || ''),
+        createdAt: l.createdAt || new Date().toISOString(),
+        linkedinChecklist: defaultLinkedinChecklist(),
+        platforms: [],
+        starStories: [],
+        portfolios: [],
+        resumeSessions: [],
+        sessions: []
+      };
+      // LinkedIn checklist
+      if (l.linkedinChecklist && typeof l.linkedinChecklist === 'object') {
+        LINKEDIN_SECTIONS.forEach(function (s) {
+          var cur = l.linkedinChecklist[s.key];
+          if (cur && typeof cur === 'object') {
+            learner.linkedinChecklist[s.key] = {
+              status: LINKEDIN_STATUSES.indexOf(cur.status) >= 0 ? cur.status : 'Not Started',
+              notes: String(cur.notes || '')
+            };
+          }
+        });
+      }
+      // Platforms
+      if (Array.isArray(l.platforms)) {
+        learner.platforms = l.platforms.map(function (p) {
+          var exists = !!p.accountExists;
+          var origin = p.accountOrigin;
+          var created = p.accountCreatedAt || null;
+          if (exists) {
+            // Older files only had a created date: treat that as a recorded creation.
+            if (origin !== 'existing' && origin !== 'created') origin = created ? 'created' : 'existing';
+            if (origin === 'created' && !created) created = todayISO();
+            if (origin === 'existing') created = null;
+          } else {
+            origin = null;
+            created = null;
+          }
+          return {
+            id: p.id || uid(),
+            name: String(p.name || 'Other'),
+            accountExists: exists,
+            accountOrigin: origin,
+            accountCreatedAt: created,
+            profileComplete: clamp(Number(p.profileComplete) || 0, 0, 100),
+            resumeUploaded: !!p.resumeUploaded,
+            jobAlertsEnabled: !!p.jobAlertsEnabled,
+            notes: String(p.notes || '')
+          };
+        });
+      } else {
+        learner.platforms = defaultPlatforms();
+      }
+      // STAR stories
+      if (Array.isArray(l.starStories)) {
+        learner.starStories = l.starStories.map(function (s) {
+          return {
+            id: s.id || uid(),
+            title: String(s.title || ''),
+            situation: String(s.situation || ''),
+            task: String(s.task || ''),
+            action: String(s.action || ''),
+            result: String(s.result || ''),
+            practiced: !!s.practiced,
+            createdAt: s.createdAt || new Date().toISOString()
+          };
+        });
+      }
+      // Portfolios
+      if (Array.isArray(l.portfolios)) {
+        learner.portfolios = l.portfolios.map(function (p) {
+          var sections = {};
+          PORTFOLIO_SECTIONS.forEach(function (pair) {
+            sections[pair[0]] = !!(p.sections && p.sections[pair[0]]);
+          });
+          return {
+            id: p.id || uid(),
+            githubUsername: String(p.githubUsername || ''),
+            repoName: String(p.repoName || ''),
+            sections: sections,
+            deployed: !!p.deployed,
+            deployedAt: p.deployedAt || (p.deployed ? (p.lastUpdated || null) : null),
+            lastUpdated: p.lastUpdated || '',
+            createdAt: p.createdAt || new Date().toISOString()
+          };
+        });
+      }
+      // Resume tailoring records
+      if (Array.isArray(l.resumeSessions)) {
+        learner.resumeSessions = l.resumeSessions.map(function (r) {
+          var checklist = {};
+          RESUME_CHECKLIST.forEach(function (c) { checklist[c.key] = !!(r.checklist && r.checklist[c.key]); });
+          return {
+            id: r.id || uid(),
+            sessionId: r.sessionId || null,
+            sessionDate: r.sessionDate || '',
+            jobTitle: String(r.jobTitle || ''),
+            jobPosting: String(r.jobPosting || ''),
+            keywords: Array.isArray(r.keywords) ? r.keywords.map(String) : [],
+            checklist: checklist,
+            notes: String(r.notes || ''),
+            createdAt: r.createdAt || new Date().toISOString()
+          };
+        });
+      }
+      // Sessions (supports files that nest trackers inside sessions too — we lift them up)
+      if (Array.isArray(l.sessions)) {
+        learner.sessions = l.sessions.map(function (s) {
+          var pre = s.preSession || s.pre || {};
+          var post = s.postSession || s.post || {};
+          return {
+            id: s.id || uid(),
+            date: s.date || todayISO(),
+            phase: s.phase || 'Phase 3',
+            pre: {
+              resumeAvailable: pre.resumeAvailable !== undefined ? !!pre.resumeAvailable : true,
+              linkedinUrl: String(pre.linkedinUrl || ''),
+              platformAccounts: Number(pre.platformAccounts) || 0,
+              targetPostings: String(pre.targetPostings || ''),
+              questions: String(pre.questions || ''),
+              services: Array.isArray(pre.services) ? pre.services.filter(function (x) { return SERVICES.indexOf(x) >= 0; }) : []
+            },
+            post: {
+              resumeChanges: String(post.resumeChanges || ''),
+              linkedinChanges: String(post.linkedinChanges || ''),
+              platformChanges: String(post.platformChanges || ''),
+              interviewPrep: String(post.interviewPrep || ''),
+              portfolioChanges: String(post.portfolioChanges || ''),
+              followUpActions: String(post.followUpActions || ''),
+              referredToIvory: !!post.referredToIvory,
+              feedbackScore: scoreOrNull(post.feedbackScore),
+              feedbackComments: String(post.feedbackComments || '')
+            }
+          };
+        });
+      }
+      data.learners.push(learner);
+    });
+    return data;
+  }
+
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+  function scoreOrNull(v) {
+    if (v === '' || v === null || v === undefined) return null;
+    var n = Number(v);
+    if (!isFinite(n) || n < 1 || n > 5) return null;
+    return Math.round(n * 10) / 10;
+  }
+
+  function loadState() {
+    var raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+    if (!raw) {
+      state = seedData();
+      persist(true);
+      return;
+    }
+    try {
+      state = normalizeData(JSON.parse(raw));
+    } catch (e) {
+      // Corrupt data: keep a copy of the broken value, start with sample data.
+      try { localStorage.setItem(STORAGE_KEY + '_corrupt', raw); } catch (e2) {}
+      state = seedData();
+      persist(true);
+    }
+  }
+
+  function persist(silent) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: APP_VERSION, learners: state.learners }));
+    } catch (e) {
+      toast('Could not save: browser storage is full or blocked', true);
+    }
+    var pill = $('#saveStatus');
+    if (pill) {
+      pill.textContent = silent ? 'Data saved locally' : 'Data saved locally · ' + timeNowLabel();
+      pill.classList.add('saved');
+    }
+  }
+
+  function activeLearner() {
+    if (!state.learners.length) return null;
+    var found = null;
+    for (var i = 0; i < state.learners.length; i++) {
+      if (state.learners[i].id === ui.activeLearnerId) { found = state.learners[i]; break; }
+    }
+    if (!found) { found = state.learners[0]; ui.activeLearnerId = found.id; }
+    return found;
+  }
+
+  function learnerById(id) {
+    for (var i = 0; i < state.learners.length; i++) {
+      if (state.learners[i].id === id) return state.learners[i];
+    }
+    return null;
+  }
+
+  function findSessionById(sessionId) {
+    for (var i = 0; i < state.learners.length; i++) {
+      var l = state.learners[i];
+      for (var j = 0; j < l.sessions.length; j++) {
+        if (l.sessions[j].id === sessionId) return { learner: l, session: l.sessions[j] };
+      }
+    }
+    return null;
+  }
+
+  function findStoryById(storyId) {
+    for (var i = 0; i < state.learners.length; i++) {
+      var l = state.learners[i];
+      for (var j = 0; j < l.starStories.length; j++) {
+        if (l.starStories[j].id === storyId) return { learner: l, story: l.starStories[j] };
+      }
+    }
+    return null;
+  }
+
+  function findPortfolioById(portfolioId) {
+    for (var i = 0; i < state.learners.length; i++) {
+      var l = state.learners[i];
+      for (var j = 0; j < l.portfolios.length; j++) {
+        if (l.portfolios[j].id === portfolioId) return { learner: l, portfolio: l.portfolios[j] };
+      }
+    }
+    return null;
+  }
+
+  function findOrCreateLearner(name, email) {
+    var n = String(name || '').trim().toLowerCase();
+    var e = String(email || '').trim().toLowerCase();
+    var found = null;
+    for (var i = 0; i < state.learners.length; i++) {
+      if (state.learners[i].email.toLowerCase() === e && e) { found = state.learners[i]; break; }
+    }
+    if (!found && n) {
+      for (var k = 0; k < state.learners.length; k++) {
+        if (state.learners[k].name.toLowerCase() === n) { found = state.learners[k]; break; }
+      }
+    }
+    if (found) {
+      if (name && name.trim()) found.name = name.trim();
+      if (email && email.trim()) found.email = email.trim();
+      return found;
+    }
+    var learner = makeLearner(name, email);
+    state.learners.push(learner);
+    return learner;
+  }
+
+  /* ---------- sample data ---------- */
+  function seedData() {
+    var now = new Date();
+    var y = now.getFullYear();
+    var m = now.getMonth();
+    function iso(year, month, day) { return dateToISO(new Date(year, month, day)); }
+    var thisMonthDay = Math.min(now.getDate(), 28) >= 3 ? 3 : now.getDate();
+    var d1 = iso(y, m, Math.min(thisMonthDay, now.getDate()));
+    var d2 = iso(y, m, Math.min(9, now.getDate()));
+    var dPrev = iso(y, m - 1, 15);
+
+    var maya = makeLearner('Maya Thompson', 'maya.thompson@example.com');
+    maya.linkedinChecklist.profilePhoto = { status: 'Done', notes: '' };
+    maya.linkedinChecklist.headline = { status: 'Done', notes: 'Headline now reads "IT Support Specialist | CompTIA Security+ | Helpdesk"' };
+    maya.linkedinChecklist.about = { status: 'Done', notes: 'Rewrote about section around helpdesk + cloud labs' };
+    maya.linkedinChecklist.experience = { status: 'In Progress', notes: 'Adding metrics to 2 roles' };
+    maya.linkedinChecklist.skills = { status: 'Done', notes: 'Pinned Active Directory, Microsoft 365, ticketing' };
+    maya.linkedinChecklist.openToWork = { status: 'Done', notes: '' };
+    maya.linkedinChecklist.customUrl = { status: 'Done', notes: 'linkedin.com/in/mayathompson' };
+    maya.linkedinChecklist.networking = { status: 'Not Started', notes: '' };
+
+    maya.platforms = [
+      { id: uid(), name: 'LinkedIn', accountExists: true, accountOrigin: 'existing', accountCreatedAt: null, profileComplete: 100, resumeUploaded: true, jobAlertsEnabled: true, notes: 'Profile complete; recruiting inbound on' },
+      { id: uid(), name: 'Indeed', accountExists: true, accountOrigin: 'created', accountCreatedAt: d1, profileComplete: 70, resumeUploaded: true, jobAlertsEnabled: false, notes: 'Need to finish availability section' },
+      { id: uid(), name: 'Glassdoor', accountExists: false, accountOrigin: null, accountCreatedAt: null, profileComplete: 0, resumeUploaded: false, jobAlertsEnabled: false, notes: '' },
+      { id: uid(), name: 'Other', accountExists: false, accountOrigin: null, accountCreatedAt: null, profileComplete: 0, resumeUploaded: false, jobAlertsEnabled: false, notes: '' }
+    ];
+
+    maya.starStories = [
+      {
+        id: uid(), title: 'Resolved a 200-user email outage',
+        situation: 'Exchange distribution list stopped routing for the whole department during a busy quarter close.',
+        task: 'Restore mail flow quickly without losing any queued messages.',
+        action: 'Traced the rule conflict, rebuilt the distribution list, and re-queued messages from the mail gateway.',
+        result: 'Mail flow restored in under an hour with zero messages lost.',
+        practiced: true, createdAt: dPrev
+      },
+      {
+        id: uid(), title: 'Onboarded a remote team onto MFA',
+        situation: 'A 12-person remote team had to move from passwords to MFA in two weeks.',
+        task: 'Get everyone enrolled without blocking their daily work.',
+        action: 'Ran two short lunch-and-learn sessions and wrote a one-page how-to.',
+        result: '11 of 12 enrolled in the first week, last one enrolled with a one-on-one call.',
+        practiced: false, createdAt: d2
+      }
+    ];
+
+    maya.portfolios = [
+      {
+        id: uid(), githubUsername: 'mayathompson', repoName: 'mayathompson.github.io',
+        sections: { navigation: true, intro: true, about: true, projects: true, contact: false },
+        deployed: true, deployedAt: dPrev, lastUpdated: d2, createdAt: dPrev
+      }
+    ];
+
+    maya.resumeSessions = [
+      {
+        id: uid(), sessionId: null, sessionDate: d1, jobTitle: 'IT Support Technician',
+        jobPosting: 'Seeking an IT Support Technician with Active Directory, Windows 10/11, Microsoft 365, ticketing systems, network troubleshooting and strong customer service skills.',
+        keywords: ['active', 'directory', 'windows', 'microsoft', '365', 'ticketing', 'troubleshooting', 'support', 'customer', 'service'],
+        checklist: { summary: true, skills: true, bullets: true, dates: true, saved: true },
+        notes: 'Rewrote top bullet to lead with AD and M365.',
+        createdAt: new Date().toISOString()
+      }
+    ];
+
+    maya.sessions = [
+      {
+        id: uid(), date: d1, phase: 'Phase 3',
+        pre: {
+          resumeAvailable: true, linkedinUrl: 'https://linkedin.com/in/mayathompson',
+          platformAccounts: 2, targetPostings: 'IT Support Technician (City Health Network); Helpdesk Analyst (Brightline Logistics)',
+          questions: 'Should I keep my summer internship on the resume?',
+          services: ['Resume Tailoring', 'LinkedIn Optimization']
+        },
+        post: {
+          resumeChanges: 'Tailored resume to IT Support Technician posting; reordered skills to lead with Active Directory and Microsoft 365.',
+          linkedinChanges: 'Updated headline, about section and skills.',
+          platformChanges: 'Created Indeed profile and uploaded tailored resume.',
+          interviewPrep: 'Built first STAR story on the email outage.',
+          portfolioChanges: '',
+          followUpActions: 'Finish LinkedIn networking section; add ticket metrics to Experience.',
+          referredToIvory: false,
+          feedbackScore: 5,
+          feedbackComments: 'Very useful session — feel ready for the helpdesk interview.'
+        }
+      },
+      {
+        id: uid(), date: dPrev, phase: 'Phase 3',
+        pre: {
+          resumeAvailable: true, linkedinUrl: 'https://linkedin.com/in/mayathompson',
+          platformAccounts: 1, targetPostings: 'Helpdesk Analyst (Brightline Logistics)',
+          questions: 'Is my LinkedIn profile visible to recruiters?',
+          services: ['Job Platform Support']
+        },
+        post: {
+          resumeChanges: '',
+          linkedinChanges: '',
+          platformChanges: 'LinkedIn profile set to complete; open to work turned on.',
+          interviewPrep: '',
+          portfolioChanges: 'Starter portfolio site created at mayathompson.github.io.',
+          followUpActions: 'Start LinkedIn optimization checklist next session.',
+          referredToIvory: true,
+          feedbackScore: 4,
+          feedbackComments: 'Good intro session.'
+        }
+      }
+    ];
+
+    var daniel = makeLearner('Daniel Okafor', 'daniel.okafor@example.com');
+    daniel.linkedinChecklist.profilePhoto = { status: 'Done', notes: '' };
+    daniel.linkedinChecklist.headline = { status: 'Done', notes: 'Headline updated to "Cybersecurity Analyst (in training)"' };
+    daniel.linkedinChecklist.about = { status: 'In Progress', notes: 'Drafting' };
+    daniel.linkedinChecklist.experience = { status: 'Done', notes: 'Added lab projects under Experience' };
+    daniel.linkedinChecklist.skills = { status: 'Not Started', notes: '' };
+    daniel.linkedinChecklist.openToWork = { status: 'Not Started', notes: '' };
+    daniel.linkedinChecklist.customUrl = { status: 'Not Started', notes: '' };
+    daniel.linkedinChecklist.networking = { status: 'Not Started', notes: '' };
+
+    daniel.platforms = [
+      { id: uid(), name: 'LinkedIn', accountExists: true, accountOrigin: 'existing', accountCreatedAt: null, profileComplete: 60, resumeUploaded: true, jobAlertsEnabled: true, notes: '' },
+      { id: uid(), name: 'Indeed', accountExists: true, accountOrigin: 'existing', accountCreatedAt: null, profileComplete: 40, resumeUploaded: true, jobAlertsEnabled: true, notes: '' },
+      { id: uid(), name: 'Glassdoor', accountExists: true, accountOrigin: 'created', accountCreatedAt: d2, profileComplete: 25, resumeUploaded: false, jobAlertsEnabled: false, notes: 'Created this session' },
+      { id: uid(), name: 'Other', accountExists: false, accountOrigin: null, accountCreatedAt: null, profileComplete: 0, resumeUploaded: false, jobAlertsEnabled: false, notes: '' }
+    ];
+
+    daniel.starStories = [
+      {
+        id: uid(), title: 'Built a home-lab SIEM on a tight budget',
+        situation: 'No enterprise tooling available to practise detection work.',
+        task: 'Set up a lab that mirrored real alert triage.',
+        action: 'Installed Splunk free tier, forwarded logs from two VMs, and wrote 5 detection rules.',
+        result: 'Ran 3 trial incidents end to end and documented findings in a report.',
+        practiced: false, createdAt: d1
+      }
+    ];
+
+    daniel.portfolios = [
+      {
+        id: uid(), githubUsername: 'dokafor', repoName: 'dokafor.github.io',
+        sections: { navigation: true, intro: true, about: false, projects: false, contact: false },
+        deployed: false, deployedAt: null, lastUpdated: d1, createdAt: dPrev
+      }
+    ];
+
+    daniel.sessions = [
+      {
+        id: uid(), date: d2, phase: 'Phase 4',
+        pre: {
+          resumeAvailable: true, linkedinUrl: 'https://linkedin.com/in/danielokafor',
+          platformAccounts: 3, targetPostings: 'SOC Analyst Tier 1 (Northgate Managed Security)',
+          questions: 'Can I include home-lab work on my portfolio?',
+          services: ['Interview Prep', 'Portfolio Review']
+        },
+        post: {
+          resumeChanges: 'Added home-lab section.',
+          linkedinChanges: 'Added two lab projects.',
+          platformChanges: 'Created Glassdoor profile.',
+          interviewPrep: 'Built STAR story on home-lab SIEM; scheduled practice.',
+          portfolioChanges: 'Updated repo with project list; site not deployed yet.',
+          followUpActions: 'Deploy portfolio site and practise the STAR story out loud twice.',
+          referredToIvory: true,
+          feedbackScore: 5,
+          feedbackComments: 'Great ideas for the portfolio — wants to meet again next week.'
+        }
+      }
+    ];
+
+    return { version: APP_VERSION, learners: [maya, daniel] };
+  }
+
+  /* =====================================================================
+     SHARED UI PIECES
+     ===================================================================== */
+  function learnerSelectHtml(selectedId) {
+    var opts = state.learners.map(function (l) {
+      return '<option value="' + esc(l.id) + '"' + (l.id === selectedId ? ' selected' : '') + '>' +
+        esc(l.name) + ' — ' + esc(l.email) + '</option>';
+    }).join('');
+    return '<label class="field" style="margin:0"><span class="lbl">Learner</span>' +
+      '<select id="learnerSelect">' + opts + '</select></label>';
+  }
+
+  function bindLearnerSelect(onChange) {
+    var sel = $('#learnerSelect');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+      ui.activeLearnerId = sel.value;
+      if (onChange) onChange();
+      renderApp();
+    });
+  }
+
+  function emptyState(message) {
+    return '<div class="card"><p class="empty">' + esc(message) + '</p></div>';
+  }
+
+  function tagList(items, cls) {
+    if (!items || !items.length) return '<span class="muted">—</span>';
+    return items.map(function (t) { return '<span class="tag ' + (cls || '') + '">' + esc(t) + '</span>'; }).join('');
+  }
+
+  /* =====================================================================
+     TAB 1 — LEARNER INTAKE FORM
+     ===================================================================== */
+  function renderIntake() {
+    var editing = ui.editingSessionId ? findSessionById(ui.editingSessionId) : null;
+    var s = editing ? editing.session : null;
+    var pre = s ? s.pre : {
+      resumeAvailable: true, linkedinUrl: '', platformAccounts: 1,
+      targetPostings: '', questions: '', services: []
+    };
+    var post = s ? s.post : {
+      resumeChanges: '', linkedinChanges: '', platformChanges: '', interviewPrep: '',
+      portfolioChanges: '', followUpActions: '', referredToIvory: false,
+      feedbackScore: '', feedbackComments: ''
+    };
+    var name = editing ? editing.learner.name : '';
+    var email = editing ? editing.learner.email : '';
+    var date = s ? s.date : todayISO();
+    var phase = s ? s.phase : 'Phase 3';
+
+    function servicesChecks() {
+      return SERVICES.map(function (svc) {
+        return '<label class="check"><input type="checkbox" name="services" value="' + esc(svc) + '"' +
+          (pre.services.indexOf(svc) >= 0 ? ' checked' : '') + '> ' + esc(svc) + '</label>';
+      }).join('');
+    }
+
+    var html = '';
+    html += '<details class="readme"><summary>How to use this app</summary>' +
+      '<p>All data stays in this browser (localStorage) — nothing is sent to a server. Use <b>Export JSON</b> in the top bar to back up or move your data.</p>' +
+      '<ul>' +
+      '<li><b>Intake</b> — log a learner\'s pre-session intake and post-session record. Records appear in the table below, where you can edit, delete or export them as CSV.</li>' +
+      '<li><b>Resume Tailoring</b> — paste a job posting, extract keywords, work the checklist and save the result to the learner\'s record.</li>' +
+      '<li><b>LinkedIn</b>, <b>Platforms</b>, <b>Interview Prep</b>, <b>Portfolio</b> — trackers that save per learner.</li>' +
+      '<li><b>Dashboard</b> — monthly summary counts (pick a month or All time) and backups: JSON, a session-records CSV, and an all-records CSV covering every tab. Sample data is pre-loaded so every tab can be tried right away.</li>' +
+      '</ul></details>';
+
+    if (editing) {
+      html += '<div class="banner"><span><b>Editing</b> the session record for ' + esc(editing.learner.name) +
+        ' on ' + esc(fmtDate(editing.session.date)) + '.</span>' +
+        '<button type="button" class="btn secondary small" id="cancelEdit">Cancel edit</button></div>';
+    }
+
+    html += '<form id="intakeForm" novalidate>';
+    html += '<div id="intakeErrors"></div>';
+
+    /* ---- pre-session card ---- */
+    html += '<div class="card"><h2>Pre-session intake</h2>';
+    html += '<div class="grid-2">';
+    html += '<label class="field"><span class="lbl">Learner Name <span class="req">*</span></span>' +
+      '<input type="text" name="name" value="' + esc(name) + '" placeholder="Full name" required></label>';
+    html += '<label class="field"><span class="lbl">Email <span class="req">*</span></span>' +
+      '<input type="email" name="email" value="' + esc(email) + '" placeholder="name@example.com" required></label>';
+    html += '<label class="field"><span class="lbl">Session Date <span class="req">*</span></span>' +
+      '<input type="date" name="date" value="' + esc(date) + '" required></label>';
+    html += '<label class="field"><span class="lbl">Current Phase <span class="req">*</span></span>' +
+      '<select name="phase" required>' +
+      '<option value="Phase 3"' + (phase === 'Phase 3' ? ' selected' : '') + '>Phase 3</option>' +
+      '<option value="Phase 4"' + (phase === 'Phase 4' ? ' selected' : '') + '>Phase 4</option>' +
+      '</select></label>';
+    html += '<label class="field"><span class="lbl">Resume Available? <span class="req">*</span></span>' +
+      '<select name="resumeAvailable" required>' +
+      '<option value="yes"' + (pre.resumeAvailable ? ' selected' : '') + '>Yes</option>' +
+      '<option value="no"' + (!pre.resumeAvailable ? ' selected' : '') + '>No</option>' +
+      '</select></label>';
+    html += '<label class="field"><span class="lbl">LinkedIn URL <span class="hint">Leave blank or type “Needs Creation” if they have no account</span></span>' +
+      '<input type="text" name="linkedinUrl" value="' + esc(pre.linkedinUrl) + '" placeholder="https://linkedin.com/in/…"></label>';
+    html += '<label class="field"><span class="lbl">Number of Job Platform Accounts <span class="req">*</span></span>' +
+      '<input type="number" name="platformAccounts" min="0" step="1" value="' + esc(pre.platformAccounts) + '" required></label>';
+    html += '</div>';
+
+    html += '<label class="field"><span class="lbl">Target Job Postings (paste 1–2) <span class="req">*</span></span>' +
+      '<textarea name="targetPostings" rows="3" required placeholder="Paste the job title and posting text here…">' + esc(pre.targetPostings) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Learner Questions</span>' +
+      '<textarea name="questions" rows="2" placeholder="What does the learner want to cover today?">' + esc(pre.questions) + '</textarea></label>';
+
+    html += '<div class="field"><span class="lbl">Service Type Requested <span class="req">*</span></span>' +
+      '<div class="checks">' + servicesChecks() + '</div></div>';
+
+    /* ---- post-session card ---- */
+    html += '</div>'; // end pre-session card
+    html += '<div class="card"><h2>Post-session record</h2>';
+    html += '<div class="grid-2">';
+    html += '<label class="field"><span class="lbl">Changes Made — Resume <span class="hint">Which position, what changed</span></span>' +
+      '<textarea name="resumeChanges" rows="3">' + esc(post.resumeChanges) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Changes Made — LinkedIn <span class="hint">Which sections were modified</span></span>' +
+      '<textarea name="linkedinChanges" rows="3">' + esc(post.linkedinChanges) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Changes Made — Job Platforms <span class="hint">Which platforms, what actions</span></span>' +
+      '<textarea name="platformChanges" rows="3">' + esc(post.platformChanges) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Changes Made — Interview Prep <span class="hint">Which STAR stories were built</span></span>' +
+      '<textarea name="interviewPrep" rows="3">' + esc(post.interviewPrep) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Changes Made — Portfolio <span class="hint">Site URL, what was built</span></span>' +
+      '<textarea name="portfolioChanges" rows="3">' + esc(post.portfolioChanges) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Follow-Up Actions</span>' +
+      '<textarea name="followUpActions" rows="3">' + esc(post.followUpActions) + '</textarea></label>';
+    html += '<label class="field"><span class="lbl">Referred to Ivory Office Hours?</span>' +
+      '<select name="referredToIvory"><option value="no"' + (!post.referredToIvory ? ' selected' : '') + '>No</option>' +
+      '<option value="yes"' + (post.referredToIvory ? ' selected' : '') + '>Yes</option></select></label>';
+    html += '<label class="field"><span class="lbl">Feedback Score (1–5)</span>' +
+      '<input type="number" name="feedbackScore" min="1" max="5" step="1" value="' + esc(post.feedbackScore == null ? '' : post.feedbackScore) + '"></label>';
+    html += '</div>';
+    html += '<label class="field"><span class="lbl">Feedback Comments</span>' +
+      '<textarea name="feedbackComments" rows="2">' + esc(post.feedbackComments) + '</textarea></label>';
+    html += '</div>';
+
+    html += '<div class="row" style="margin-bottom:20px">' +
+      '<button type="submit" class="btn" id="saveSessionBtn">' + (editing ? 'Update session record' : 'Save session record') + '</button>' +
+      (editing ? '<button type="button" class="btn secondary" id="cancelEdit2">Cancel</button>' :
+        '<button type="reset" class="btn secondary">Clear form</button>') +
+      '</div></form>';
+
+    /* ---- records table ---- */
+    html += '<div class="card"><div class="spread" style="margin-bottom:6px">' +
+      '<h2 style="margin:0">Session records</h2>' +
+      '<div class="row"><button type="button" class="btn secondary small" id="btnExportCsv">Export CSV</button></div></div>';
+    html += renderSessionsTable();
+    html += '</div>';
+
+    return html;
+  }
+
+  function allSessionRows() {
+    var rows = [];
+    state.learners.forEach(function (l) {
+      l.sessions.forEach(function (s) {
+        rows.push({ learner: l, session: s });
+      });
+    });
+    rows.sort(function (a, b) {
+      if (a.session.date === b.session.date) return a.learner.name.localeCompare(b.learner.name);
+      return a.session.date < b.session.date ? 1 : -1;
+    });
+    return rows;
+  }
+
+  function renderSessionsTable() {
+    var rows = allSessionRows();
+    if (!rows.length) return '<p class="empty">No session records yet. Fill in the form above and save the first one.</p>';
+    var html = '<div class="table-wrap"><table><thead><tr>' +
+      '<th>Date</th><th>Learner</th><th>Phase</th><th>Services requested</th><th>Feedback</th><th>Ivory referral</th><th>Actions</th>' +
+      '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var s = r.session;
+      html += '<tr>' +
+        '<td>' + esc(fmtDate(s.date)) + '</td>' +
+        '<td><b>' + esc(r.learner.name) + '</b><br><span class="small muted">' + esc(r.learner.email) + '</span></td>' +
+        '<td>' + esc(s.phase) + '</td>' +
+        '<td>' + tagList(s.pre.services) + '</td>' +
+        '<td>' + (s.post.feedbackScore == null ? '<span class="muted">—</span>' : esc(s.post.feedbackScore) + ' / 5') + '</td>' +
+        '<td>' + (s.post.referredToIvory ? '<span class="tag lime">Yes</span>' : '<span class="muted">No</span>') + '</td>' +
+        '<td><button type="button" class="btn secondary small" data-act="edit-session" data-id="' + esc(s.id) + '">Edit</button>' +
+        '<button type="button" class="btn danger small" data-act="delete-session" data-id="' + esc(s.id) + '">Delete</button></td>' +
+        '</tr>';
+    });
+    html += '</tbody></table></div>';
+    return html;
+  }
+
+  function bindIntake() {
+    var form = $('#intakeForm');
+
+    $all('[data-act="edit-session"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.editingSessionId = btn.getAttribute('data-id');
+        renderApp();
+        window.scrollTo(0, 0);
+      });
+    });
+    $all('[data-act="delete-session"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var found = findSessionById(btn.getAttribute('data-id'));
+        if (!found) return;
+        if (!window.confirm('Delete the ' + fmtDate(found.session.date) + ' session record for ' + found.learner.name + '? This cannot be undone.')) return;
+        var l = found.learner;
+        var idx = l.sessions.indexOf(found.session);
+        if (idx >= 0) l.sessions.splice(idx, 1);
+        persist();
+        toast('Session record deleted');
+        renderApp();
+      });
+    });
+
+    function cancelEdit() { ui.editingSessionId = null; renderApp(); }
+    var c1 = $('#cancelEdit'), c2 = $('#cancelEdit2');
+    if (c1) c1.addEventListener('click', cancelEdit);
+    if (c2) c2.addEventListener('click', cancelEdit);
+
+    var csvBtn = $('#btnExportCsv');
+    if (csvBtn) csvBtn.addEventListener('click', exportSessionsCSV);
+
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(form);
+        var errors = [];
+
+        var name = String(fd.get('name') || '').trim();
+        var email = String(fd.get('email') || '').trim();
+        var date = String(fd.get('date') || '').trim();
+        var phase = String(fd.get('phase') || '');
+        var resumeAvailable = String(fd.get('resumeAvailable') || 'yes') === 'yes';
+        var linkedinUrl = String(fd.get('linkedinUrl') || '').trim();
+        var accountsRaw = String(fd.get('platformAccounts') || '').trim();
+        var targetPostings = String(fd.get('targetPostings') || '').trim();
+        var questions = String(fd.get('questions') || '').trim();
+        var services = fd.getAll('services').filter(function (x) { return SERVICES.indexOf(x) >= 0; });
+
+        if (!name) errors.push('Learner name is required.');
+        if (!email) errors.push('Email is required.');
+        else if (!/^\S+@\S+\.\S+$/.test(email)) errors.push('Enter a valid email address.');
+        if (!date) errors.push('Session date is required.');
+        if (phase !== 'Phase 3' && phase !== 'Phase 4') errors.push('Choose Phase 3 or Phase 4.');
+        if (accountsRaw === '') errors.push('Number of job platform accounts is required.');
+        else if (!/^\d+$/.test(accountsRaw)) errors.push('Number of job platform accounts must be a whole number (0 or more).');
+        if (!targetPostings) errors.push('Target job postings are required.');
+        if (!services.length) errors.push('Select at least one service type requested.');
+
+        var scoreRaw = String(fd.get('feedbackScore') || '').trim();
+        var score = null;
+        if (scoreRaw !== '') {
+          if (!/^[1-5]$/.test(scoreRaw)) errors.push('Feedback score must be a whole number from 1 to 5.');
+          else score = Number(scoreRaw);
+        }
+
+        var box = $('#intakeErrors');
+        if (errors.length) {
+          box.innerHTML = '<div class="errors"><b>Please fix ' + errors.length + ' item' + (errors.length > 1 ? 's' : '') + ':</b><ul>' +
+            errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>';
+          box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
+
+        var pre = {
+          resumeAvailable: resumeAvailable,
+          linkedinUrl: linkedinUrl,
+          platformAccounts: Number(accountsRaw),
+          targetPostings: targetPostings,
+          questions: questions,
+          services: services
+        };
+        var post = {
+          resumeChanges: String(fd.get('resumeChanges') || '').trim(),
+          linkedinChanges: String(fd.get('linkedinChanges') || '').trim(),
+          platformChanges: String(fd.get('platformChanges') || '').trim(),
+          interviewPrep: String(fd.get('interviewPrep') || '').trim(),
+          portfolioChanges: String(fd.get('portfolioChanges') || '').trim(),
+          followUpActions: String(fd.get('followUpActions') || '').trim(),
+          referredToIvory: String(fd.get('referredToIvory') || 'no') === 'yes',
+          feedbackScore: score,
+          feedbackComments: String(fd.get('feedbackComments') || '').trim()
+        };
+
+        if (ui.editingSessionId) {
+          var found = findSessionById(ui.editingSessionId);
+          if (found) {
+            found.session.date = date;
+            found.session.phase = phase;
+            found.session.pre = pre;
+            found.session.post = post;
+            if (name) found.learner.name = name;
+            if (email) found.learner.email = email;
+            ui.activeLearnerId = found.learner.id;
+            ui.editingSessionId = null;
+            persist();
+            toast('Session record updated');
+            renderApp();
+            window.scrollTo(0, 0);
+          }
+          return;
+        }
+
+        var learner = findOrCreateLearner(name, email);
+        learner.sessions.push({ id: uid(), date: date, phase: phase, pre: pre, post: post });
+        ui.activeLearnerId = learner.id;
+        persist();
+        toast('Session record saved for ' + learner.name);
+        renderApp();
+        window.scrollTo(0, 0);
+      });
+    }
+  }
+
+  /* =====================================================================
+     TAB 2 — RESUME TAILORING ASSISTANT
+     ===================================================================== */
+  var STOPWORDS = new Set(('a an the and or but if then else for of to in on at by with from as is are was were be been being ' +
+    'have has had do does did will would can could should may might must shall not no nor so than too very just also into over ' +
+    'under again further once here there when where why how all any both each few more most other some such only own same that ' +
+    'this these those it its you your yours we our ours they them their he she his her him i me my what which who whom about ' +
+    'above after against before below between through during within without across per via etc ie eg vs').split(' '));
+
+  var EXTRA_STOP = new Set(('experience experienced work working role position candidate candidates applicants apply application ' +
+    'company companies team teams responsibilities responsibility required requirement requirements preferred preference years year ' +
+    'including include includes strong ability able looking join ensure ensures help helps make making use using used new knowledge ' +
+    'understanding related field degree equivalent please job jobs posting month months day days time well plus must').split(' '));
+
+  function extractKeywords(text, limit) {
+    var tokens = String(text || '').toLowerCase().match(/[a-z][a-z0-9+#.\-]*/g) || [];
+    var counts = new Map();
+    tokens.forEach(function (t) {
+      t = t.replace(/^[.\-]+|[.\-]+$/g, '');
+      if (t.length < 3) return;
+      if (STOPWORDS.has(t) || EXTRA_STOP.has(t)) return;
+      if (/^[0-9.]+$/.test(t)) return;
+      counts.set(t, (counts.get(t) || 0) + 1);
+    });
+    var list = Array.from(counts.entries()).sort(function (a, b) {
+      return b[1] - a[1] || a[0].localeCompare(b[0]);
+    });
+    return list.slice(0, limit || 20).map(function (e) { return e[0]; });
+  }
+
+  function getResumeDraft(learnerId) {
+    if (!resumeDrafts[learnerId]) {
+      var checklist = {};
+      RESUME_CHECKLIST.forEach(function (c) { checklist[c.key] = false; });
+      resumeDrafts[learnerId] = {
+        sessionId: '',
+        jobTitle: '',
+        jobPosting: '',
+        keywords: [],
+        checklist: checklist,
+        notes: ''
+      };
+    }
+    return resumeDrafts[learnerId];
+  }
+
+  function renderResume() {
+    var l = activeLearner();
+    if (!l) return emptyState('Add a learner in the Intake tab first.');
+
+    var draft = getResumeDraft(l.id);
+    var sessionOpts = '<option value="">— no session linked (use today\'s date) —</option>';
+    l.sessions
+      .slice()
+      .sort(function (a, b) { return a.date < b.date ? 1 : -1; })
+      .forEach(function (s) {
+        sessionOpts += '<option value="' + esc(s.id) + '"' + (draft.sessionId === s.id ? ' selected' : '') + '>' +
+          esc(fmtDate(s.date)) + ' — ' + esc(s.phase) + '</option>';
+      });
+
+    var html = '<div class="card"><div class="grid-2" style="align-items:end">' + learnerSelectHtml(l.id) +
+      '<div class="small muted" style="padding-bottom:10px">This module guides you through tailoring — it does not edit any resume file. The result is saved to the learner\'s record.</div></div></div>';
+
+    /* step 1 */
+    html += '<div class="card"><h2>Step 1 · Paste job posting</h2>' +
+      '<label class="field"><span class="lbl">Job title <span class="hint">Optional — used to label the saved record</span></span>' +
+      '<input type="text" id="rtJobTitle" value="' + esc(draft.jobTitle) + '" placeholder="e.g. IT Support Technician"></label>' +
+      '<label class="field"><span class="lbl">Job description</span>' +
+      '<textarea id="rtJobPosting" rows="6" placeholder="Paste the full job posting text here…">' + esc(draft.jobPosting) + '</textarea></label></div>';
+
+    /* step 2 */
+    html += '<div class="card"><h2>Step 2 · Extract keywords</h2>' +
+      '<div class="row"><button type="button" class="btn" id="rtExtract">Extract Keywords</button>' +
+      '<span class="small muted">Finds the top 20 most frequent meaningful terms. Click a keyword to remove it, or add your own.</span></div>' +
+      '<div class="chips" id="rtChips"></div>' +
+      '<div class="row"><input type="text" id="rtAddKeyword" placeholder="Add a keyword…" style="max-width:260px">' +
+      '<button type="button" class="btn secondary small" id="rtAddKeywordBtn">Add keyword</button></div></div>';
+
+    /* step 3 */
+    var checks = RESUME_CHECKLIST.map(function (c) {
+      return '<label class="check" style="display:flex;margin-bottom:6px"><input type="checkbox" data-rt-check="' + esc(c.key) + '"' +
+        (draft.checklist[c.key] ? ' checked' : '') + '> ' + esc(c.label) + '</label>';
+    }).join('');
+    html += '<div class="card"><h2>Step 3 · Tailoring checklist</h2>' + checks + '</div>';
+
+    /* step 4 */
+    html += '<div class="card"><h2>Step 4 · Record the outcome</h2>' +
+      '<div class="grid-2">' +
+      '<label class="field"><span class="lbl">Link to session</span><select id="rtSession">' + sessionOpts + '</select></label>' +
+      '<label class="field"><span class="lbl">Notes <span class="hint">What changed in the resume</span></span>' +
+      '<input type="text" id="rtNotes" value="' + esc(draft.notes) + '" placeholder="e.g. Rewrote summary and top bullet with keywords"></label>' +
+      '</div>' +
+      '<div class="row"><button type="button" class="btn" id="rtSave">Save to learner\'s record</button>' +
+      '<button type="button" class="btn secondary" id="rtClear">Clear this draft</button></div></div>';
+
+    /* saved records */
+    html += '<div class="card"><h2>Saved tailoring records for ' + esc(l.name) + '</h2>';
+    if (!l.resumeSessions.length) {
+      html += '<p class="empty">Nothing saved yet for this learner.</p>';
+    } else {
+      var recs = l.resumeSessions.slice().sort(function (a, b) { return a.sessionDate < b.sessionDate ? 1 : -1; });
+      html += '<div class="table-wrap"><table><thead><tr><th>Session date</th><th>Job title</th><th>Keywords</th><th>Checklist</th><th>Notes</th><th></th></tr></thead><tbody>';
+      recs.forEach(function (r) {
+        var doneCount = RESUME_CHECKLIST.filter(function (c) { return r.checklist[c.key]; }).length;
+        html += '<tr><td>' + esc(fmtDate(r.sessionDate)) + '</td>' +
+          '<td>' + (r.jobTitle ? esc(r.jobTitle) : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + (r.keywords.length ? r.keywords.slice(0, 6).map(function (k) { return '<span class="tag">' + esc(k) + '</span>'; }).join('') +
+            (r.keywords.length > 6 ? '<span class="small muted"> +' + (r.keywords.length - 6) + ' more</span>' : '') : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + doneCount + ' / ' + RESUME_CHECKLIST.length + '</td>' +
+          '<td class="small">' + (r.notes ? esc(r.notes) : '<span class="muted">—</span>') + '</td>' +
+          '<td><button type="button" class="btn danger small" data-act="delete-resume" data-id="' + esc(r.id) + '">Delete</button></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';
+
+    return html;
+  }
+
+  function renderResumeChips(learnerId) {
+    var draft = getResumeDraft(learnerId);
+    var box = $('#rtChips');
+    if (!box) return;
+    if (!draft.keywords.length) {
+      box.innerHTML = '<span class="small muted">No keywords yet — paste a job posting and click “Extract Keywords”.</span>';
+      return;
+    }
+    box.innerHTML = draft.keywords.map(function (k, i) {
+      return '<span class="chip">' + esc(k) + '<button type="button" data-rm-kw="' + i + '" aria-label="Remove ' + esc(k) + '">&times;</button></span>';
+    }).join('');
+    $all('[data-rm-kw]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        draft.keywords.splice(Number(btn.getAttribute('data-rm-kw')), 1);
+        renderResumeChips(learnerId);
+      });
+    });
+  }
+
+  function bindResume() {
+    var l = activeLearner();
+    if (!l) return;
+    var draft = getResumeDraft(l.id);
+    renderResumeChips(l.id);
+
+    bindLearnerSelect();
+
+    var posting = $('#rtJobPosting');
+    if (posting) posting.addEventListener('input', function () { draft.jobPosting = posting.value; });
+    var title = $('#rtJobTitle');
+    if (title) title.addEventListener('input', function () { draft.jobTitle = title.value; });
+    var notes = $('#rtNotes');
+    if (notes) notes.addEventListener('input', function () { draft.notes = notes.value; });
+    var sessionSel = $('#rtSession');
+    if (sessionSel) sessionSel.addEventListener('change', function () { draft.sessionId = sessionSel.value; });
+
+    $all('[data-rt-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        draft.checklist[cb.getAttribute('data-rt-check')] = cb.checked;
+      });
+    });
+
+    var extractBtn = $('#rtExtract');
+    if (extractBtn) extractBtn.addEventListener('click', function () {
+      var text = posting ? posting.value : draft.jobPosting;
+      draft.jobPosting = text;
+      var found = extractKeywords(text, 20);
+      if (!found.length) {
+        toast('No keywords found — paste a job posting first', true);
+        return;
+      }
+      draft.keywords = found;
+      renderResumeChips(l.id);
+      toast(found.length + ' keywords extracted');
+    });
+
+    function addManualKeyword() {
+      var input = $('#rtAddKeyword');
+      if (!input) return;
+      var val = input.value.trim();
+      if (!val) return;
+      var exists = draft.keywords.some(function (k) { return k.toLowerCase() === val.toLowerCase(); });
+      if (!exists) draft.keywords.push(val);
+      input.value = '';
+      renderResumeChips(l.id);
+    }
+    var addBtn = $('#rtAddKeywordBtn');
+    if (addBtn) addBtn.addEventListener('click', addManualKeyword);
+    var addInput = $('#rtAddKeyword');
+    if (addInput) addInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addManualKeyword(); }
+    });
+
+    var clearBtn = $('#rtClear');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      delete resumeDrafts[l.id];
+      renderApp();
+      toast('Draft cleared');
+    });
+
+    var saveBtn = $('#rtSave');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      draft.jobPosting = posting ? posting.value : draft.jobPosting;
+      draft.jobTitle = title ? title.value : draft.jobTitle;
+      draft.notes = notes ? notes.value : draft.notes;
+      draft.sessionId = sessionSel ? sessionSel.value : draft.sessionId;
+
+      if (!String(draft.jobPosting || '').trim()) {
+        toast('Paste the job posting first (Step 1)', true);
+        return;
+      }
+      var sessionDate = todayISO();
+      if (draft.sessionId) {
+        var fn = findSessionById(draft.sessionId);
+        if (fn) sessionDate = fn.session.date;
+      }
+      l.resumeSessions.push({
+        id: uid(),
+        sessionId: draft.sessionId || null,
+        sessionDate: sessionDate,
+        jobTitle: draft.jobTitle.trim(),
+        jobPosting: draft.jobPosting,
+        keywords: draft.keywords.slice(),
+        checklist: Object.assign({}, draft.checklist),
+        notes: draft.notes.trim(),
+        createdAt: new Date().toISOString()
+      });
+      delete resumeDrafts[l.id];
+      persist();
+      toast('Tailoring record saved for ' + l.name);
+      renderApp();
+    });
+
+    $all('[data-act="delete-resume"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var idx = -1;
+        l.resumeSessions.forEach(function (r, i) { if (r.id === id) idx = i; });
+        if (idx < 0) return;
+        if (!window.confirm('Delete this tailoring record? This cannot be undone.')) return;
+        l.resumeSessions.splice(idx, 1);
+        persist();
+        toast('Tailoring record deleted');
+        renderApp();
+      });
+    });
+  }
+
+  /* =====================================================================
+     TAB 3 — LINKEDIN OPTIMIZATION CHECKLIST
+     ===================================================================== */
+  function linkedinCompletion(l) {
+    var done = 0, inProgress = 0;
+    LINKEDIN_SECTIONS.forEach(function (s) {
+      var cur = l.linkedinChecklist[s.key] || { status: 'Not Started' };
+      if (cur.status === 'Done') done++;
+      else if (cur.status === 'In Progress') inProgress++;
+    });
+    return { done: done, inProgress: inProgress, total: LINKEDIN_SECTIONS.length,
+      pct: Math.round((done / LINKEDIN_SECTIONS.length) * 100) };
+  }
+
+  function renderLinkedin() {
+    var l = activeLearner();
+    if (!l) return emptyState('Add a learner in the Intake tab first.');
+    var comp = linkedinCompletion(l);
+
+    var html = '<div class="card">' + learnerSelectHtml(l.id) + '</div>';
+
+    html += '<div class="card"><div class="spread">' +
+      '<h2 style="margin:0">LinkedIn sections</h2>' +
+      '<div class="row"><span class="pct" id="liPctText">' + comp.pct + '% complete</span>' +
+      '<div class="bar"><span id="liPctBar" style="width:' + comp.pct + '%"></span></div>' +
+      '<span class="small muted" id="liCountText">' + comp.done + ' of ' + comp.total + ' done' +
+      (comp.inProgress ? ' · ' + comp.inProgress + ' in progress' : '') + '</span></div></div>';
+
+    html += '<div class="table-wrap"><table><thead><tr><th style="width:170px">Section</th><th style="width:150px">Status</th><th>Notes</th></tr></thead><tbody>';
+    LINKEDIN_SECTIONS.forEach(function (sec) {
+      var cur = l.linkedinChecklist[sec.key] || { status: 'Not Started', notes: '' };
+      html += '<tr><td><b>' + esc(sec.label) + '</b></td>' +
+        '<td><select data-li-status="' + esc(sec.key) + '">' +
+        LINKEDIN_STATUSES.map(function (st) {
+          return '<option value="' + esc(st) + '"' + (cur.status === st ? ' selected' : '') + '>' + esc(st) + '</option>';
+        }).join('') + '</select></td>' +
+        '<td><input type="text" data-li-notes="' + esc(sec.key) + '" value="' + esc(cur.notes) + '" placeholder="' + esc(sec.hint || 'Notes') + '"></td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<p class="small muted" style="margin:10px 0 0">Completion is the share of sections marked Done. Changes save automatically.</p>';
+    html += '</div>';
+
+    return html;
+  }
+
+  function bindLinkedin() {
+    var l = activeLearner();
+    if (!l) return;
+    bindLearnerSelect();
+
+    function refreshProgress() {
+      var comp = linkedinCompletion(l);
+      var t = $('#liPctText'), b = $('#liPctBar'), c = $('#liCountText');
+      if (t) t.textContent = comp.pct + '% complete';
+      if (b) b.style.width = comp.pct + '%';
+      if (c) c.textContent = comp.done + ' of ' + comp.total + ' done' + (comp.inProgress ? ' · ' + comp.inProgress + ' in progress' : '');
+    }
+
+    $all('[data-li-status]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var key = sel.getAttribute('data-li-status');
+        if (!l.linkedinChecklist[key]) l.linkedinChecklist[key] = { status: 'Not Started', notes: '' };
+        l.linkedinChecklist[key].status = sel.value;
+        persist();
+        refreshProgress();
+      });
+    });
+    $all('[data-li-notes]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var key = inp.getAttribute('data-li-notes');
+        if (!l.linkedinChecklist[key]) l.linkedinChecklist[key] = { status: 'Not Started', notes: '' };
+        l.linkedinChecklist[key].notes = inp.value;
+        persist();
+      });
+    });
+  }
+
+  /* =====================================================================
+     TAB 4 — JOB PLATFORM PROFILE TRACKER
+     ===================================================================== */
+  function renderPlatforms() {
+    var l = activeLearner();
+    if (!l) return emptyState('Add a learner in the Intake tab first.');
+
+    var html = '<div class="card">' + learnerSelectHtml(l.id) + '</div>';
+
+    html += '<div class="card">';
+    html += '<div class="spread" style="margin-bottom:10px"><h2 style="margin:0">Platform accounts — ' + esc(l.name) + '</h2>' +
+      '<div class="row"><input type="text" id="newPlatformName" placeholder="Add a platform (e.g. Handshake)…" style="width:230px">' +
+      '<button type="button" class="btn secondary small" id="addPlatformBtn">Add platform</button></div></div>';
+
+    if (!l.platforms.length) {
+      html += '<p class="empty">No platforms yet.</p>';
+    } else {
+      html += '<div class="table-wrap"><table><thead><tr>' +
+        '<th>Platform</th><th>Account exists?</th><th>Recorded as</th><th>Date created</th><th>Profile complete (%)</th>' +
+        '<th>Resume uploaded?</th><th>Job alerts?</th><th>Notes</th><th></th></tr></thead><tbody>';
+      l.platforms.forEach(function (p) {
+        var originCell = p.accountExists
+          ? '<select data-pf-origin="' + esc(p.id) + '" style="min-width:192px">' +
+              '<option value=""' + (!p.accountOrigin ? ' selected' : '') + '>— choose —</option>' +
+              '<option value="existing"' + (p.accountOrigin === 'existing' ? ' selected' : '') + '>Already had an account</option>' +
+              '<option value="created"' + (p.accountOrigin === 'created' ? ' selected' : '') + '>Created with Captiva</option>' +
+            '</select>'
+          : '<span class="muted">—</span>';
+        var createdCell = (p.accountExists && p.accountOrigin === 'created')
+          ? '<input type="date" data-pf-created="' + esc(p.id) + '" value="' + esc(p.accountCreatedAt || todayISO()) + '" style="width:140px">'
+          : '<span class="muted">—</span>';
+        html += '<tr>' +
+          '<td><input type="text" data-pf-name="' + esc(p.id) + '" value="' + esc(p.name) + '" style="min-width:110px"></td>' +
+          '<td><select data-pf-exists="' + esc(p.id) + '">' +
+            '<option value="no"' + (!p.accountExists ? ' selected' : '') + '>No</option>' +
+            '<option value="yes"' + (p.accountExists ? ' selected' : '') + '>Yes</option></select></td>' +
+          '<td>' + originCell + '</td>' +
+          '<td>' + createdCell + '</td>' +
+          '<td><input type="number" min="0" max="100" step="5" data-pf-complete="' + esc(p.id) + '" value="' + esc(p.profileComplete) + '" style="width:80px"></td>' +
+          '<td><select data-pf-resume="' + esc(p.id) + '">' +
+            '<option value="no"' + (!p.resumeUploaded ? ' selected' : '') + '>No</option>' +
+            '<option value="yes"' + (p.resumeUploaded ? ' selected' : '') + '>Yes</option></select></td>' +
+          '<td><select data-pf-alerts="' + esc(p.id) + '">' +
+            '<option value="no"' + (!p.jobAlertsEnabled ? ' selected' : '') + '>No</option>' +
+            '<option value="yes"' + (p.jobAlertsEnabled ? ' selected' : '') + '>Yes</option></select></td>' +
+          '<td><input type="text" data-pf-notes="' + esc(p.id) + '" value="' + esc(p.notes) + '" style="min-width:170px"></td>' +
+          '<td><button type="button" class="btn danger small" data-act="delete-platform" data-id="' + esc(p.id) + '">Remove</button></td>' +
+          '</tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    html += '<p class="small muted" style="margin:10px 0 0">Switch “Account exists” to Yes, then mark the row <b>Already had an account</b> or <b>Created with Captiva</b>. Only rows marked “Created with Captiva” count on the dashboard, in the month shown in “Date created”.</p>';
+    html += '</div>';
+
+    html += '<div class="card"><h2>Across all learners</h2>' + renderPlatformSummary() + '</div>';
+    return html;
+  }
+
+  function renderPlatformSummary() {
+    if (!state.learners.length) return '<p class="empty">No learners yet.</p>';
+    // Group by platform name (case-insensitive)
+    var groups = {};
+    state.learners.forEach(function (l) {
+      var seen = {};
+      l.platforms.forEach(function (p) {
+        var key = p.name.trim();
+        if (!key) return;
+        var k = key.toLowerCase();
+        if (seen[k]) return;
+        seen[k] = true;
+        if (!groups[k]) groups[k] = { name: key, total: 0, exists: 0, complete: 0 };
+        groups[k].total++;
+        if (p.accountExists) groups[k].exists++;
+        if (p.accountExists && Number(p.profileComplete) >= 100) groups[k].complete++;
+      });
+    });
+    var keys = Object.keys(groups).sort();
+    if (!keys.length) return '<p class="empty">No platform records yet.</p>';
+    var rows = keys.map(function (k) {
+      var g = groups[k];
+      var completeLearners = state.learners.filter(function (l) {
+        return l.platforms.some(function (p) {
+          return p.name.trim().toLowerCase() === k && p.accountExists && Number(p.profileComplete) >= 100;
+        });
+      }).map(function (l) { return l.name; });
+      var line = g.complete + ' of ' + g.total + ' learners have a complete ' + g.name + ' profile';
+      if (g.complete) line += ' (' + completeLearners.join(', ') + ')';
+      return '<tr><td><b>' + esc(g.name) + '</b></td><td>' + g.exists + ' of ' + g.total + ' have accounts</td><td>' + esc(line) + '</td></tr>';
+    }).join('');
+    return '<div class="table-wrap"><table><thead><tr><th>Platform</th><th>Accounts</th><th>Complete profiles</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function bindPlatforms() {
+    var l = activeLearner();
+    if (!l) return;
+    bindLearnerSelect();
+
+    function findPlatform(id) {
+      for (var i = 0; i < l.platforms.length; i++) if (l.platforms[i].id === id) return l.platforms[i];
+      return null;
+    }
+
+    var addBtn = $('#addPlatformBtn');
+    if (addBtn) addBtn.addEventListener('click', function () {
+      var input = $('#newPlatformName');
+      var name = input ? input.value.trim() : '';
+      if (!name) { toast('Type a platform name first', true); return; }
+      l.platforms.push({
+        id: uid(), name: name, accountExists: false, accountCreatedAt: null,
+        profileComplete: 0, resumeUploaded: false, jobAlertsEnabled: false, notes: ''
+      });
+      persist();
+      renderApp();
+    });
+    var addInput = $('#newPlatformName');
+    if (addInput) addInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); if (addBtn) addBtn.click(); }
+    });
+
+    $all('[data-pf-name]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var p = findPlatform(inp.getAttribute('data-pf-name'));
+        if (!p) return;
+        p.name = inp.value;
+        persist();
+      });
+    });
+    $all('[data-pf-notes]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var p = findPlatform(inp.getAttribute('data-pf-notes'));
+        if (!p) return;
+        p.notes = inp.value;
+        persist();
+      });
+    });
+    $all('[data-pf-complete]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var p = findPlatform(inp.getAttribute('data-pf-complete'));
+        if (!p) return;
+        p.profileComplete = clamp(Number(inp.value) || 0, 0, 100);
+        inp.value = p.profileComplete;
+        persist();
+      });
+    });
+    $all('[data-pf-exists]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var p = findPlatform(sel.getAttribute('data-pf-exists'));
+        if (!p) return;
+        var next = sel.value === 'yes';
+        if (next && !p.accountExists) {
+          // Default to "already had an account" — staff confirm a creation explicitly.
+          p.accountExists = true;
+          p.accountOrigin = 'existing';
+          p.accountCreatedAt = null;
+        }
+        if (!next) {
+          p.accountExists = false;
+          p.accountOrigin = null;
+          p.accountCreatedAt = null;
+        }
+        persist();
+        renderApp();
+      });
+    });
+    $all('[data-pf-origin]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var p = findPlatform(sel.getAttribute('data-pf-origin'));
+        if (!p) return;
+        var origin = sel.value;
+        p.accountOrigin = origin === 'created' || origin === 'existing' ? origin : null;
+        if (p.accountOrigin === 'created') {
+          if (!p.accountCreatedAt) p.accountCreatedAt = todayISO();
+        } else {
+          p.accountCreatedAt = null;
+        }
+        persist();
+        renderApp();
+      });
+    });
+    $all('[data-pf-created]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var p = findPlatform(inp.getAttribute('data-pf-created'));
+        if (!p) return;
+        p.accountCreatedAt = inp.value || todayISO();
+        persist();
+      });
+    });
+    $all('[data-pf-resume]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var p = findPlatform(sel.getAttribute('data-pf-resume'));
+        if (!p) return;
+        p.resumeUploaded = sel.value === 'yes';
+        persist();
+      });
+    });
+    $all('[data-pf-alerts]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var p = findPlatform(sel.getAttribute('data-pf-alerts'));
+        if (!p) return;
+        p.jobAlertsEnabled = sel.value === 'yes';
+        persist();
+      });
+    });
+    $all('[data-act="delete-platform"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var idx = -1;
+        l.platforms.forEach(function (p, i) { if (p.id === id) idx = i; });
+        if (idx < 0) return;
+        if (!window.confirm('Remove this platform row?')) return;
+        l.platforms.splice(idx, 1);
+        persist();
+        renderApp();
+      });
+    });
+  }
+
+  /* =====================================================================
+     TAB 5 — INTERVIEW PREP TRACKER (STAR STORIES)
+     ===================================================================== */
+  function renderInterview() {
+    var l = activeLearner();
+    if (!l) return emptyState('Add a learner in the Intake tab first.');
+
+    var editing = ui.editingStoryId ? findStoryById(ui.editingStoryId) : null;
+    var st = editing ? editing.story : null;
+
+    var html = '<div class="card">' + learnerSelectHtml(l.id) + '</div>';
+
+    html += '<div class="card"><h2>' + (st ? 'Edit STAR story' : 'Add a STAR story') + '</h2>' +
+      '<label class="field"><span class="lbl">Story title <span class="req">*</span></span>' +
+      '<input type="text" id="stTitle" value="' + esc(st ? st.title : '') + '" placeholder="e.g. Resolved a 200-user email outage"></label>' +
+      '<div class="grid-2">' +
+      '<label class="field"><span class="lbl">Situation</span><textarea id="stSituation" rows="2">' + esc(st ? st.situation : '') + '</textarea></label>' +
+      '<label class="field"><span class="lbl">Task</span><textarea id="stTask" rows="2">' + esc(st ? st.task : '') + '</textarea></label>' +
+      '<label class="field"><span class="lbl">Action</span><textarea id="stAction" rows="2">' + esc(st ? st.action : '') + '</textarea></label>' +
+      '<label class="field"><span class="lbl">Result</span><textarea id="stResult" rows="2">' + esc(st ? st.result : '') + '</textarea></label>' +
+      '</div>' +
+      '<label class="check" style="margin-bottom:12px"><input type="checkbox" id="stPracticed"' + (st && st.practiced ? ' checked' : '') + '> Practiced out loud</label>' +
+      '<div class="row"><button type="button" class="btn" id="stSave">' + (st ? 'Update story' : 'Save story') + '</button>' +
+      (st ? '<button type="button" class="btn secondary" id="stCancel">Cancel</button>' : '') +
+      '</div></div>';
+
+    html += '<div class="card"><h2>STAR stories for ' + esc(l.name) + '</h2>';
+    if (!l.starStories.length) {
+      html += '<p class="empty">No STAR stories recorded yet.</p>';
+    } else {
+      html += '<div class="table-wrap"><table><thead><tr><th>Story</th><th>Situation</th><th>Task</th><th>Action</th><th>Result</th><th>Practiced</th><th></th></tr></thead><tbody>';
+      l.starStories.forEach(function (s) {
+        html += '<tr><td><b>' + esc(s.title || 'Untitled') + '</b></td>' +
+          '<td class="small">' + esc(s.situation || '—') + '</td>' +
+          '<td class="small">' + esc(s.task || '—') + '</td>' +
+          '<td class="small">' + esc(s.action || '—') + '</td>' +
+          '<td class="small">' + esc(s.result || '—') + '</td>' +
+          '<td>' + (s.practiced ? '<span class="tag lime">Yes</span>' : '<span class="muted">No</span>') + '</td>' +
+          '<td><button type="button" class="btn secondary small" data-act="edit-story" data-id="' + esc(s.id) + '">Edit</button>' +
+          '<button type="button" class="btn danger small" data-act="delete-story" data-id="' + esc(s.id) + '">Delete</button></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function bindInterview() {
+    var l = activeLearner();
+    if (!l) return;
+    bindLearnerSelect();
+
+    var save = $('#stSave');
+    if (save) save.addEventListener('click', function () {
+      var title = ($('#stTitle').value || '').trim();
+      if (!title) { toast('Give the story a title first', true); return; }
+      var data = {
+        title: title,
+        situation: ($('#stSituation').value || '').trim(),
+        task: ($('#stTask').value || '').trim(),
+        action: ($('#stAction').value || '').trim(),
+        result: ($('#stResult').value || '').trim(),
+        practiced: $('#stPracticed').checked
+      };
+      if (ui.editingStoryId) {
+        var found = findStoryById(ui.editingStoryId);
+        if (found) Object.assign(found.story, data);
+        ui.editingStoryId = null;
+      } else {
+        data.id = uid();
+        data.createdAt = new Date().toISOString();
+        l.starStories.push(data);
+      }
+      persist();
+      toast('STAR story saved');
+      renderApp();
+    });
+
+    var cancel = $('#stCancel');
+    if (cancel) cancel.addEventListener('click', function () { ui.editingStoryId = null; renderApp(); });
+
+    $all('[data-act="edit-story"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.editingStoryId = btn.getAttribute('data-id');
+        renderApp();
+        window.scrollTo(0, 0);
+      });
+    });
+    $all('[data-act="delete-story"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var idx = -1;
+        l.starStories.forEach(function (s, i) { if (s.id === id) idx = i; });
+        if (idx < 0) return;
+        if (!window.confirm('Delete this STAR story? This cannot be undone.')) return;
+        l.starStories.splice(idx, 1);
+        if (ui.editingStoryId === id) ui.editingStoryId = null;
+        persist();
+        toast('STAR story deleted');
+        renderApp();
+      });
+    });
+  }
+
+  /* =====================================================================
+     TAB 6 — PORTFOLIO SITE TRACKER
+     ===================================================================== */
+  function portfolioUrl(githubUsername, repoName) {
+    var u = String(githubUsername || '').trim().toLowerCase();
+    var r = String(repoName || '').trim();
+    if (!u) return '';
+    var base = 'https://' + u + '.github.io/';
+    // A "<username>.github.io" repo is a user site served from the root.
+    if (!r || r.toLowerCase() === (u + '.github.io')) return base;
+    return base + r.replace(/^\/+|\/+$/g, '') + '/';
+  }
+
+  function renderPortfolio() {
+    var l = activeLearner();
+    if (!l) return emptyState('Add a learner in the Intake tab first.');
+
+    var editing = ui.editingPortfolioId ? findPortfolioById(ui.editingPortfolioId) : null;
+    var p = editing ? editing.portfolio : null;
+    var sections = p ? p.sections : { navigation: false, intro: false, about: false, projects: false, contact: false };
+
+    var html = '<div class="card">' + learnerSelectHtml(l.id) + '</div>';
+
+    html += '<div class="card"><h2>' + (p ? 'Edit portfolio' : 'Add a portfolio') + '</h2>' +
+      '<div class="grid-2">' +
+      '<label class="field"><span class="lbl">GitHub username</span>' +
+      '<input type="text" id="pfGithub" value="' + esc(p ? p.githubUsername : '') + '" placeholder="username"></label>' +
+      '<label class="field"><span class="lbl">Repository name</span>' +
+      '<input type="text" id="pfRepo" value="' + esc(p ? p.repoName : '') + '" placeholder="username.github.io"></label>' +
+      '</div>' +
+      '<div class="field"><span class="lbl">Site URL (auto-generated preview)</span>' +
+      '<div class="small" style="padding:8px 10px;background:#EAF1F7;border-radius:6px;border:1px solid #C9DCE8">' +
+      '<a id="pfUrlPreview" href="#" target="_blank" rel="noopener" style="color:#00437A;font-weight:600"></a></div></div>' +
+      '<div class="field"><span class="lbl">Sections completed</span><div class="checks">' +
+      PORTFOLIO_SECTIONS.map(function (pair) {
+        return '<label class="check"><input type="checkbox" data-pf-sec="' + pair[0] + '"' + (sections[pair[0]] ? ' checked' : '') + '> ' + esc(pair[1]) + '</label>';
+      }).join('') + '</div></div>' +
+      '<div class="grid-2">' +
+      '<label class="field"><span class="lbl">Deployed?</span><select id="pfDeployed">' +
+      '<option value="no"' + (!p || !p.deployed ? ' selected' : '') + '>No</option>' +
+      '<option value="yes"' + (p && p.deployed ? ' selected' : '') + '>Yes</option></select></label>' +
+      '<label class="field"><span class="lbl">Last updated</span>' +
+      '<input type="date" id="pfLastUpdated" value="' + esc(p && p.lastUpdated ? p.lastUpdated : todayISO()) + '"></label>' +
+      '</div>' +
+      '<div class="row"><button type="button" class="btn" id="pfSave">' + (p ? 'Update portfolio' : 'Save portfolio') + '</button>' +
+      (p ? '<button type="button" class="btn secondary" id="pfCancel">Cancel</button>' : '') + '</div></div>';
+
+    html += '<div class="card"><h2>Portfolios for ' + esc(l.name) + '</h2>';
+    if (!l.portfolios.length) {
+      html += '<p class="empty">No portfolio records yet.</p>';
+    } else {
+      html += '<div class="table-wrap"><table><thead><tr><th>Site</th><th>Sections</th><th>Deployed</th><th>Last updated</th><th></th></tr></thead><tbody>';
+      l.portfolios.forEach(function (p) {
+        var url = portfolioUrl(p.githubUsername, p.repoName);
+        var doneCount = PORTFOLIO_SECTIONS.filter(function (pair) { return p.sections[pair[0]]; }).length;
+        var doneNames = PORTFOLIO_SECTIONS.filter(function (pair) { return p.sections[pair[0]]; }).map(function (pair) { return pair[1]; });
+        html += '<tr>' +
+          '<td>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + '</a>' : '<span class="muted">—</span>') +
+          '<br><span class="small muted">' + esc(p.githubUsername) + (p.repoName ? ' / ' + esc(p.repoName) : '') + '</span></td>' +
+          '<td>' + doneCount + ' / ' + PORTFOLIO_SECTIONS.length + '<br><span class="small muted">' + (doneNames.join(', ') || 'none yet') + '</span></td>' +
+          '<td>' + (p.deployed ? '<span class="tag lime">Yes</span>' : '<span class="muted">No</span>') + '</td>' +
+          '<td>' + esc(p.lastUpdated ? fmtDate(p.lastUpdated) : '—') + '</td>' +
+          '<td><button type="button" class="btn secondary small" data-act="edit-portfolio" data-id="' + esc(p.id) + '">Edit</button>' +
+          '<button type="button" class="btn danger small" data-act="delete-portfolio" data-id="' + esc(p.id) + '">Delete</button></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function updatePortfolioUrlPreview() {
+    var gh = $('#pfGithub'), repo = $('#pfRepo'), out = $('#pfUrlPreview');
+    if (!gh || !out) return;
+    var url = portfolioUrl(gh.value, repo ? repo.value : '');
+    out.textContent = url || 'Enter a GitHub username to see the URL';
+    if (url) out.setAttribute('href', url); else out.removeAttribute('href');
+  }
+
+  function bindPortfolio() {
+    var l = activeLearner();
+    if (!l) return;
+    bindLearnerSelect();
+
+    var gh = $('#pfGithub'), repo = $('#pfRepo');
+    if (gh) gh.addEventListener('input', updatePortfolioUrlPreview);
+    if (repo) repo.addEventListener('input', updatePortfolioUrlPreview);
+    updatePortfolioUrlPreview();
+
+    var save = $('#pfSave');
+    if (save) save.addEventListener('click', function () {
+      var ghVal = ($('#pfGithub').value || '').trim();
+      var repoVal = ($('#pfRepo').value || '').trim();
+      if (!ghVal && !repoVal) { toast('Enter a GitHub username or repository', true); return; }
+      var sections = {};
+      $all('[data-pf-sec]').forEach(function (cb) { sections[cb.getAttribute('data-pf-sec')] = cb.checked; });
+      var deployed = $('#pfDeployed').value === 'yes';
+      var lastUpdated = $('#pfLastUpdated').value || todayISO();
+
+      if (ui.editingPortfolioId) {
+        var found = findPortfolioById(ui.editingPortfolioId);
+        if (found) {
+          var p = found.portfolio;
+          p.githubUsername = ghVal;
+          p.repoName = repoVal;
+          p.sections = sections;
+          if (deployed && !p.deployed) p.deployedAt = lastUpdated;
+          if (!deployed) p.deployedAt = null;
+          p.deployed = deployed;
+          p.lastUpdated = lastUpdated;
+        }
+        ui.editingPortfolioId = null;
+      } else {
+        l.portfolios.push({
+          id: uid(), githubUsername: ghVal, repoName: repoVal, sections: sections,
+          deployed: deployed, deployedAt: deployed ? lastUpdated : null,
+          lastUpdated: lastUpdated, createdAt: new Date().toISOString()
+        });
+      }
+      persist();
+      toast('Portfolio record saved');
+      renderApp();
+    });
+
+    var cancel = $('#pfCancel');
+    if (cancel) cancel.addEventListener('click', function () { ui.editingPortfolioId = null; renderApp(); });
+
+    $all('[data-act="edit-portfolio"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.editingPortfolioId = btn.getAttribute('data-id');
+        renderApp();
+        window.scrollTo(0, 0);
+      });
+    });
+    $all('[data-act="delete-portfolio"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var idx = -1;
+        l.portfolios.forEach(function (p, i) { if (p.id === id) idx = i; });
+        if (idx < 0) return;
+        if (!window.confirm('Delete this portfolio record? This cannot be undone.')) return;
+        l.portfolios.splice(idx, 1);
+        if (ui.editingPortfolioId === id) ui.editingPortfolioId = null;
+        persist();
+        toast('Portfolio record deleted');
+        renderApp();
+      });
+    });
+  }
+
+  /* =====================================================================
+     TAB 7 — DASHBOARD & MONTHLY TRACKING
+     ===================================================================== */
+  function availableMonths() {
+    var months = {};
+    months[currentMonthKey()] = true;
+    state.learners.forEach(function (l) {
+      l.sessions.forEach(function (s) { if (s.date) months[monthKeyOf(s.date)] = true; });
+      l.platforms.forEach(function (p) { if (p.accountCreatedAt) months[monthKeyOf(p.accountCreatedAt)] = true; });
+      l.starStories.forEach(function (s) { if (s.createdAt) months[monthKeyOf(s.createdAt)] = true; });
+      l.portfolios.forEach(function (p) {
+        if (p.deployedAt) months[monthKeyOf(p.deployedAt)] = true;
+        if (p.lastUpdated) months[monthKeyOf(p.lastUpdated)] = true;
+      });
+      l.resumeSessions.forEach(function (r) { if (r.sessionDate) months[monthKeyOf(r.sessionDate)] = true; });
+    });
+    return Object.keys(months).filter(Boolean).sort().reverse();
+  }
+
+  function computeMetrics(monthKey) {
+    var scoped = monthKey === 'all';
+    var months = availableMonths();
+    if (!scoped && months.indexOf(monthKey) < 0 && monthKey !== currentMonthKey()) scoped = true;
+
+    var sessions = [];
+    state.learners.forEach(function (l) {
+      l.sessions.forEach(function (s) {
+        if (scoped || monthKeyOf(s.date) === monthKey) sessions.push({ learner: l, session: s });
+      });
+    });
+
+    var learnersServed = {};
+    sessions.forEach(function (r) { learnersServed[r.learner.id] = true; });
+
+    var resumeTailored = 0, linkedinOptimized = 0, ivory = 0;
+    var scoreSum = 0, scoreCount = 0;
+    sessions.forEach(function (r) {
+      var svcs = r.session.pre.services || [];
+      if (svcs.indexOf('Resume Tailoring') >= 0) resumeTailored++;
+      if (svcs.indexOf('LinkedIn Optimization') >= 0) linkedinOptimized++;
+      if (r.session.post.referredToIvory) ivory++;
+      if (r.session.post.feedbackScore != null && r.session.post.feedbackScore !== '') {
+        var n = Number(r.session.post.feedbackScore);
+        if (isFinite(n) && n >= 1 && n <= 5) { scoreSum += n; scoreCount++; }
+      }
+    });
+
+    // Job platform profiles CREATED: only rows explicitly marked "Created with Captiva",
+    // counted in the month of their creation date.
+    var profilesCreated = 0;
+    state.learners.forEach(function (l) {
+      l.platforms.forEach(function (p) {
+        if (!p.accountExists || p.accountOrigin !== 'created' || !p.accountCreatedAt) return;
+        if (scoped || monthKeyOf(p.accountCreatedAt) === monthKey) profilesCreated++;
+      });
+    });
+
+    // Interviews prepared = STAR stories recorded in scope
+    var interviewsPrepared = 0;
+    state.learners.forEach(function (l) {
+      l.starStories.forEach(function (s) {
+        if (scoped || monthKeyOf(s.createdAt) === monthKey) interviewsPrepared++;
+      });
+    });
+
+    // Portfolios deployed in scope
+    var portfoliosDeployed = 0;
+    state.learners.forEach(function (l) {
+      l.portfolios.forEach(function (p) {
+        if (!p.deployed) return;
+        var when = p.deployedAt || p.lastUpdated || '';
+        if (scoped || monthKeyOf(when) === monthKey) portfoliosDeployed++;
+      });
+    });
+
+    return {
+      totalSessions: sessions.length,
+      learnersServed: Object.keys(learnersServed).length,
+      resumeTailored: resumeTailored,
+      linkedinOptimized: linkedinOptimized,
+      profilesCreated: profilesCreated,
+      interviewsPrepared: interviewsPrepared,
+      portfoliosDeployed: portfoliosDeployed,
+      ivoryReferrals: ivory,
+      avgFeedback: scoreCount ? Math.round((scoreSum / scoreCount) * 10) / 10 : null,
+      feedbackCount: scoreCount,
+      sessions: sessions
+    };
+  }
+
+  function renderDashboard() {
+    var months = availableMonths();
+    if (ui.month !== 'all' && months.indexOf(ui.month) < 0) ui.month = months.length ? months[0] : 'all';
+    var m = computeMetrics(ui.month);
+
+    var options = '<option value="all"' + (ui.month === 'all' ? ' selected' : '') + '>All time</option>' +
+      months.map(function (k) {
+        return '<option value="' + esc(k) + '"' + (ui.month === k ? ' selected' : '') + '>' + esc(monthLabel(k)) + '</option>';
+      }).join('');
+
+    var html = '<div class="card"><div class="spread">' +
+      '<div><h2 style="margin:0 0 4px">Monthly summary</h2>' +
+      '<span class="small muted">Showing: <b>' + esc(monthLabel(ui.month === 'all' ? 'all' : ui.month)) + '</b></span></div>' +
+      '<div class="row"><label class="small muted" for="monthSelect">Period</label>' +
+      '<select id="monthSelect" style="width:auto">' + options + '</select></div></div></div>';
+
+    var cards = [
+      { v: m.totalSessions, l: 'Total sessions', sub: ui.month === 'all' ? 'all recorded sessions' : 'session dates in the selected month' },
+      { v: m.learnersServed, l: 'Learners served', sub: 'unique learners in scope' },
+      { v: m.resumeTailored, l: 'Resume tailored', sub: 'sessions requesting Resume Tailoring' },
+      { v: m.linkedinOptimized, l: 'LinkedIn optimized', sub: 'sessions requesting LinkedIn Optimization' },
+      { v: m.profilesCreated, l: 'Job platform profiles created', sub: 'accounts marked created with Captiva' },
+      { v: m.interviewsPrepared, l: 'Interviews prepared', sub: 'STAR stories recorded' },
+      { v: m.portfoliosDeployed, l: 'Portfolios deployed', sub: 'portfolio records marked deployed' },
+      { v: m.ivoryReferrals, l: 'Ivory referrals', sub: 'sessions with a referral to Ivory' },
+      { v: m.avgFeedback == null ? '—' : m.avgFeedback, l: 'Average feedback', sub: m.feedbackCount ? m.feedbackCount + ' score' + (m.feedbackCount > 1 ? 's' : '') + ' recorded' : 'no scores yet' }
+    ];
+    html += '<div class="metrics">' + cards.map(function (c) {
+      return '<div class="metric"><div class="val">' + esc(c.v) + '</div><div class="lab">' + esc(c.l) + '</div>' +
+        '<div class="sub">' + esc(c.sub) + '</div></div>';
+    }).join('') + '</div>';
+
+    html += '<div class="card" style="margin-top:16px"><h2>Backup &amp; export</h2>' +
+      '<div class="row"><button type="button" class="btn" id="dashExportJson">Export all data (JSON)</button>' +
+      '<button type="button" class="btn secondary" id="dashExportCsv">Export CSV — session records</button>' +
+      '<button type="button" class="btn secondary" id="dashExportCsvAll">Export CSV — all records</button>' +
+      '<button type="button" class="btn secondary" id="dashImportJson">Import JSON…</button>' +
+      '<button type="button" class="btn danger" id="dashResetSample">Reset to sample data</button></div>' +
+      '<p class="small muted" style="margin:10px 0 0">JSON is the complete backup (learners, trackers, sessions). “Session records” CSV is one row per session. “All records” CSV is one row per record across sessions, resume tailoring, LinkedIn sections, platforms, STAR stories and portfolios, with learner and session IDs.</p></div>';
+
+    return html;
+  }
+
+  function bindDashboard() {
+    var sel = $('#monthSelect');
+    if (sel) sel.addEventListener('change', function () {
+      ui.month = sel.value;
+      renderApp();
+    });
+    var e1 = $('#dashExportJson'); if (e1) e1.addEventListener('click', exportJSON);
+    var e2 = $('#dashExportCsv'); if (e2) e2.addEventListener('click', exportSessionsCSV);
+    var e2b = $('#dashExportCsvAll'); if (e2b) e2b.addEventListener('click', exportFullCSV);
+    var e3 = $('#dashImportJson'); if (e3) e3.addEventListener('click', function () { $('#fileImport').click(); });
+    var reset = $('#dashResetSample');
+    if (reset) reset.addEventListener('click', function () {
+      if (!window.confirm('Replace all current data with the sample data? Export JSON first if you want to keep your records.')) return;
+      state = seedData();
+      ui.activeLearnerId = null;
+      ui.editingSessionId = null;
+      ui.editingStoryId = null;
+      ui.editingPortfolioId = null;
+      resumeDrafts = {};
+      persist();
+      toast('Sample data restored');
+      renderApp();
+    });
+  }
+
+  /* =====================================================================
+     EXPORT / IMPORT
+     ===================================================================== */
+  function csvEscape(value) {
+    var s = value == null ? '' : String(value);
+    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function exportJSON() {
+    downloadFile('learner-support-data-' + todayISO() + '.json',
+      JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), learners: state.learners }, null, 2),
+      'application/json');
+    toast('JSON backup downloaded');
+  }
+
+  function exportSessionsCSV() {
+    var rows = allSessionRows();
+    if (!rows.length) {
+      toast('No session records to export yet', true);
+      return;
+    }
+    var header = [
+      'Session Date', 'Learner Name', 'Email', 'Phase', 'Resume Available', 'LinkedIn URL',
+      'Job Platform Accounts', 'Target Job Postings', 'Learner Questions', 'Services Requested',
+      'Changes Made - Resume', 'Changes Made - LinkedIn', 'Changes Made - Job Platforms',
+      'Changes Made - Interview Prep', 'Changes Made - Portfolio', 'Follow-Up Actions',
+      'Referred to Ivory Office Hours', 'Feedback Score', 'Feedback Comments'
+    ];
+    var lines = [header.map(csvEscape).join(',')];
+    rows.forEach(function (r) {
+      var s = r.session, pre = s.pre, post = s.post;
+      lines.push([
+        s.date, r.learner.name, r.learner.email, s.phase,
+        pre.resumeAvailable ? 'Yes' : 'No', pre.linkedinUrl, pre.platformAccounts,
+        pre.targetPostings, pre.questions, (pre.services || []).join('; '),
+        post.resumeChanges, post.linkedinChanges, post.platformChanges, post.interviewPrep,
+        post.portfolioChanges, post.followUpActions,
+        post.referredToIvory ? 'Yes' : 'No',
+        post.feedbackScore == null ? '' : post.feedbackScore,
+        post.feedbackComments
+      ].map(csvEscape).join(','));
+    });
+    // Prepend a BOM so Excel reads UTF-8 (em dashes, curly quotes) correctly.
+    downloadFile('learner-support-sessions-' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    toast('CSV exported (' + rows.length + ' record' + (rows.length > 1 ? 's' : '') + ')');
+  }
+
+  var FULL_CSV_HEADER = [
+    'record_type', 'learner_id', 'learner_name', 'learner_email', 'session_id', 'session_date', 'phase',
+    'resume_available', 'linkedin_url', 'platform_accounts', 'target_postings', 'questions', 'services_requested',
+    'resume_changes', 'linkedin_changes', 'platform_changes', 'interview_prep', 'portfolio_changes',
+    'follow_up_actions', 'referred_to_ivory', 'feedback_score', 'feedback_comments',
+    'tailoring_id', 'job_title', 'keywords', 'tailoring_checklist_done', 'tailoring_checklist', 'tailoring_notes',
+    'linkedin_section', 'linkedin_status', 'linkedin_notes',
+    'platform_id', 'platform_name', 'account_exists', 'account_origin', 'account_created_at',
+    'profile_complete', 'resume_uploaded', 'job_alerts_enabled', 'platform_notes',
+    'story_id', 'story_title', 'situation', 'task', 'action', 'result', 'practiced',
+    'portfolio_id', 'github_username', 'repo_name', 'site_url', 'sections_completed', 'deployed',
+    'deployed_at', 'last_updated'
+  ];
+
+  function buildFullRecords(rows) {
+    state.learners.forEach(function (l) {
+      function base(type, extra) {
+        return Object.assign({
+          record_type: type, learner_id: l.id, learner_name: l.name, learner_email: l.email
+        }, extra || {});
+      }
+      // Sessions (intake + post-session)
+      l.sessions.forEach(function (s) {
+        rows.push(base('session', {
+          session_id: s.id, session_date: s.date, phase: s.phase,
+          resume_available: s.pre.resumeAvailable ? 'Yes' : 'No',
+          linkedin_url: s.pre.linkedinUrl, platform_accounts: s.pre.platformAccounts,
+          target_postings: s.pre.targetPostings, questions: s.pre.questions,
+          services_requested: (s.pre.services || []).join('; '),
+          resume_changes: s.post.resumeChanges, linkedin_changes: s.post.linkedinChanges,
+          platform_changes: s.post.platformChanges, interview_prep: s.post.interviewPrep,
+          portfolio_changes: s.post.portfolioChanges, follow_up_actions: s.post.followUpActions,
+          referred_to_ivory: s.post.referredToIvory ? 'Yes' : 'No',
+          feedback_score: s.post.feedbackScore == null ? '' : s.post.feedbackScore,
+          feedback_comments: s.post.feedbackComments
+        }));
+      });
+      // Resume tailoring records
+      l.resumeSessions.forEach(function (r) {
+        var done = RESUME_CHECKLIST.filter(function (c) { return r.checklist[c.key]; }).length;
+        rows.push(base('resume_tailoring', {
+          session_id: r.sessionId || '', session_date: r.sessionDate || '',
+          tailoring_id: r.id, job_title: r.jobTitle, keywords: r.keywords.join('; '),
+          tailoring_checklist_done: done + ' of ' + RESUME_CHECKLIST.length,
+          tailoring_checklist: RESUME_CHECKLIST.map(function (c) {
+            return (r.checklist[c.key] ? '[x] ' : '[ ] ') + c.label;
+          }).join(' | '),
+          tailoring_notes: r.notes
+        }));
+      });
+      // LinkedIn checklist
+      LINKEDIN_SECTIONS.forEach(function (sec) {
+        var cur = l.linkedinChecklist[sec.key] || { status: 'Not Started', notes: '' };
+        rows.push(base('linkedin_section', {
+          linkedin_section: sec.label, linkedin_status: cur.status, linkedin_notes: cur.notes
+        }));
+      });
+      // Job platform tracker
+      l.platforms.forEach(function (p) {
+        rows.push(base('platform', {
+          platform_id: p.id, platform_name: p.name,
+          account_exists: p.accountExists ? 'Yes' : 'No',
+          account_origin: p.accountOrigin === 'created' ? 'Created with Captiva'
+            : (p.accountOrigin === 'existing' ? 'Already had account' : ''),
+          account_created_at: p.accountCreatedAt || '',
+          profile_complete: p.profileComplete,
+          resume_uploaded: p.resumeUploaded ? 'Yes' : 'No',
+          job_alerts_enabled: p.jobAlertsEnabled ? 'Yes' : 'No',
+          platform_notes: p.notes
+        }));
+      });
+      // STAR stories
+      l.starStories.forEach(function (s) {
+        rows.push(base('star_story', {
+          story_id: s.id, story_title: s.title, situation: s.situation, task: s.task,
+          action: s.action, result: s.result, practiced: s.practiced ? 'Yes' : 'No'
+        }));
+      });
+      // Portfolios
+      l.portfolios.forEach(function (p) {
+        var secs = PORTFOLIO_SECTIONS.filter(function (pair) { return p.sections[pair[0]]; })
+          .map(function (pair) { return pair[1]; });
+        rows.push(base('portfolio', {
+          portfolio_id: p.id, github_username: p.githubUsername, repo_name: p.repoName,
+          site_url: portfolioUrl(p.githubUsername, p.repoName),
+          sections_completed: secs.join('; '),
+          deployed: p.deployed ? 'Yes' : 'No',
+          deployed_at: p.deployedAt || '', last_updated: p.lastUpdated || ''
+        }));
+      });
+    });
+    return rows;
+  }
+
+  function exportFullCSV() {
+    var rows = buildFullRecords([]);
+    if (!rows.length) {
+      toast('No records to export yet', true);
+      return;
+    }
+    var lines = [FULL_CSV_HEADER.map(csvEscape).join(',')];
+    rows.forEach(function (r) {
+      lines.push(FULL_CSV_HEADER.map(function (col) { return csvEscape(r[col] == null ? '' : r[col]); }).join(','));
+    });
+    downloadFile('learner-support-all-records-' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    toast('All records exported (' + rows.length + ' rows)');
+  }
+
+  var pendingImport = null;
+
+  function openImportDialog(data) {
+    pendingImport = data;
+    var learnerCount = data.learners.length;
+    var sessionCount = data.learners.reduce(function (n, l) { return n + l.sessions.length; }, 0);
+    $('#dlgTitle').textContent = 'Import ' + learnerCount + ' learner' + (learnerCount === 1 ? '' : 's') + ' (' + sessionCount + ' session record' + (sessionCount === 1 ? '' : 's') + ')?';
+    $('#dlgBody').textContent = 'Replace clears your current data and loads the file. Merge keeps what you have and adds learners and sessions from the file that are not already present (matched by id).';
+    $('#dlgAlt').textContent = 'Merge into current data';
+    $('#dlgOk').textContent = 'Replace current data';
+    $('#dlgCancel').textContent = 'Cancel';
+    $('#confirmDialog').showModal();
+  }
+
+  function applyImport(mode) {
+    if (!pendingImport) return;
+    if (mode === 'replace') {
+      state = pendingImport;
+    } else if (mode === 'merge') {
+      pendingImport.learners.forEach(function (incoming) {
+        var existing = null;
+        for (var i = 0; i < state.learners.length; i++) {
+          if (state.learners[i].id === incoming.id) { existing = state.learners[i]; break; }
+        }
+        if (!existing) {
+          state.learners.push(incoming);
+          return;
+        }
+        var sessionIds = {};
+        existing.sessions.forEach(function (s) { sessionIds[s.id] = true; });
+        incoming.sessions.forEach(function (s) { if (!sessionIds[s.id]) existing.sessions.push(s); });
+        var storyIds = {};
+        existing.starStories.forEach(function (s) { storyIds[s.id] = true; });
+        incoming.starStories.forEach(function (s) { if (!storyIds[s.id]) existing.starStories.push(s); });
+        var resIds = {};
+        existing.resumeSessions.forEach(function (r) { resIds[r.id] = true; });
+        incoming.resumeSessions.forEach(function (r) { if (!resIds[r.id]) existing.resumeSessions.push(r); });
+        var pfIds = {};
+        existing.portfolios.forEach(function (p) { pfIds[p.id] = true; });
+        incoming.portfolios.forEach(function (p) { if (!pfIds[p.id]) existing.portfolios.push(p); });
+        // keep existing LinkedIn checklist and platform tracker values
+      });
+    }
+    pendingImport = null;
+    ui.activeLearnerId = null;
+    persist();
+    toast(mode === 'replace' ? 'Data replaced from file' : 'File merged into current data');
+    renderApp();
+  }
+
+  function initImportExport() {
+    $('#btnExportJson').addEventListener('click', exportJSON);
+    $('#btnImportJson').addEventListener('click', function () { $('#fileImport').click(); });
+
+    $('#fileImport').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var parsed = JSON.parse(String(reader.result));
+          var data = normalizeData(parsed);
+          if (!data.learners.length) throw new Error('The file contains no learners.');
+          openImportDialog(data);
+        } catch (err) {
+          toast('Import failed: ' + err.message, true);
+        }
+      };
+      reader.onerror = function () { toast('Could not read that file', true); };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    $('#dlgCancel').addEventListener('click', function () { pendingImport = null; $('#confirmDialog').close(); });
+    $('#dlgAlt').addEventListener('click', function () { $('#confirmDialog').close(); applyImport('merge'); });
+    $('#dlgOk').addEventListener('click', function () { $('#confirmDialog').close(); applyImport('replace'); });
+  }
+
+  /* =====================================================================
+     APP SHELL / RENDER
+     ===================================================================== */
+  function renderTabs() {
+    var nav = $('#tabs');
+    nav.innerHTML = TABS.map(function (t) {
+      return '<button type="button" class="tab-btn' + (ui.tab === t.id ? ' active' : '') + '" data-tab="' + t.id + '">' + esc(t.label) + '</button>';
+    }).join('');
+    $all('.tab-btn', nav).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.tab = btn.getAttribute('data-tab');
+        ui.editingSessionId = null;
+        ui.editingStoryId = null;
+        ui.editingPortfolioId = null;
+        renderApp();
+        window.scrollTo(0, 0);
+      });
+    });
+  }
+
+  function renderApp() {
+    renderTabs();
+    var panel = $('#panel');
+    var html;
+    switch (ui.tab) {
+      case 'intake': html = renderIntake(); break;
+      case 'resume': html = renderResume(); break;
+      case 'linkedin': html = renderLinkedin(); break;
+      case 'platforms': html = renderPlatforms(); break;
+      case 'interview': html = renderInterview(); break;
+      case 'portfolio': html = renderPortfolio(); break;
+      case 'dashboard': html = renderDashboard(); break;
+      default: html = renderIntake();
+    }
+    panel.innerHTML = html;
+    switch (ui.tab) {
+      case 'intake': bindIntake(); break;
+      case 'resume': bindResume(); break;
+      case 'linkedin': bindLinkedin(); break;
+      case 'platforms': bindPlatforms(); break;
+      case 'interview': bindInterview(); break;
+      case 'portfolio': bindPortfolio(); break;
+      case 'dashboard': bindDashboard(); break;
+    }
+  }
+
+  /* =====================================================================
+     BOOT
+     ===================================================================== */
+  loadState();
+  initImportExport();
+  if (state.learners.length) ui.activeLearnerId = state.learners[0].id;
+  renderApp();
+})();
+</script>
+</body>
+</html>
